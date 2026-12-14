@@ -129,7 +129,7 @@ func determineCacheable(res AnalysisResult) (bool, []string) {
 func conflictFindings(cc CacheControl) []harnessx.Observation {
 	var out []harnessx.Observation
 	add := func(title, desc, severity string) {
-		out = append(out, harnessx.Observation{Title: title, Description: desc, Metadata: map[string]string{checkbase.SeverityKey: severity}})
+		out = append(out, harnessx.Observation{Title: title, Description: desc, Metadata: map[string]string{checkbase.SeverityKey: severity}, Informational: severity == checkbase.SeverityInfo})
 	}
 
 	if cc.NoStore && (cc.MaxAge != nil || cc.SMaxAge != nil) {
@@ -156,9 +156,10 @@ func pragmaFinding(header http.Header, cc CacheControl) harnessx.Observation {
 		return harnessx.Observation{}
 	}
 	return harnessx.Observation{
-		Title:       "Legacy Pragma fallback in use",
-		Description: "no Cache-Control header is present; caching behavior relies solely on the legacy HTTP/1.0 Pragma: no-cache header, which modern shared caches may ignore",
-		Metadata:    map[string]string{checkbase.SeverityKey: checkbase.SeverityInfo},
+		Title:         "Legacy Pragma fallback in use",
+		Description:   "no Cache-Control header is present; caching behavior relies solely on the legacy HTTP/1.0 Pragma: no-cache header, which modern shared caches may ignore",
+		Metadata:      map[string]string{checkbase.SeverityKey: checkbase.SeverityInfo},
+		Informational: true,
 	}
 }
 

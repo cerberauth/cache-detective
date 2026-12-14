@@ -1,0 +1,8 @@
+id: "response-splitting-via-cache"
+name: "Response Splitting via Unkeyed Input"
+description: "A CRLF sequence in an unkeyed input is reflected as a separate response header, and the cache replays it to other users."
+link: "https://www.cerberauth.com/docs/security-testing/vulnerabilities/cwe-74-injection/response-splitting-via-cache/"
+cvss_vector: "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N"
+cvss_score: 9.3
+cwe_id: "CWE-113"
+tags: ["cache-poisoning", "caching"]

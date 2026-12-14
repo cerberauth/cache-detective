@@ -1,0 +1,10 @@
+id: "cache.error_caching"
+name: "Error Response Caching"
+description: "Requests a resource with a deliberately invalid Accept/cache-buster to provoke a 4xx/5xx and checks whether the error response itself is cached longer than intended."
+tags: ["security", "error-caching"]
+depends_on: ["cache.discovery", "cache.cache_deception"]
+findings: ["error-response-caching"]
+cost:
+  requests: 4
+  weight: medium
+intrusive: true

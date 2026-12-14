@@ -125,7 +125,7 @@ func TestSmugglingCheck_GatedOffWithoutBoth(t *testing.T) {
 	}
 	for _, pctx := range cases {
 		res := runSmuggling(t, pctx, srv)
-		assert.False(t, res.Skipped)
+		assert.True(t, res.Skipped)
 		assert.Empty(t, res.Observations)
 	}
 }

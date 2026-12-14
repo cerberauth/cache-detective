@@ -56,6 +56,8 @@ var (
 	scanUnkeyedWordlist   string
 	scanMaxConcurrency    int
 	scanMaxResourceConc   int
+	scanShortCircuit      string
+	scanBudget            int
 )
 
 var scanOtelName = "github.com/cerberauth/cache-detective/cmd/scan"
@@ -98,6 +100,12 @@ Use only against systems you own or have explicit written permission to test.`,
 		}
 		if len(resources) == 0 {
 			return fmt.Errorf("no resources to scan")
+		}
+
+		switch harnessx.ShortCircuitMode(scanShortCircuit) {
+		case harnessx.ShortCircuitOff, harnessx.ShortCircuitShadow, harnessx.ShortCircuitOn:
+		default:
+			return fmt.Errorf("--short-circuit must be one of: off, shadow, on")
 		}
 
 		switch checkbase.CacheBusterMode(scanCacheBusterMode) {
@@ -151,12 +159,18 @@ Use only against systems you own or have explicit written permission to test.`,
 		}
 		defer cleanup()
 
+		showAllFindings, err := cobrareportx.ShowAllFindingsFromFlags(cmd)
+		if err != nil {
+			return err
+		}
+
 		reportxReporter := harnessreport.New(ctx, harnessreport.Config{
-			ToolName:    name,
-			ToolVersion: toolVersion,
-			Title:       "Cache Behavior Scan",
-			Sinks:       sinks,
-			CheckDefs:   cache.CheckDefs(),
+			ToolName:        name,
+			ToolVersion:     toolVersion,
+			Title:           "Cache Behavior Scan",
+			Sinks:           sinks,
+			Checks:          cache.Checks(),
+			ShowAllFindings: showAllFindings,
 		})
 
 		resourcesPerScan.Record(ctx, float64(len(resources)), resourceSource())
@@ -167,12 +181,16 @@ Use only against systems you own or have explicit written permission to test.`,
 			telemetryx.GetMeterProvider().Meter(scanOtelName),
 			reporters.WithPrefix("cache.scan"),
 		)
-		metricsReporter := scanmetrics.New(ctx, scanmetrics.Config{CheckDefs: cache.CheckDefs()})
+		metricsReporter := scanmetrics.New(ctx, scanmetrics.Config{Checks: cache.Checks()})
 		summary, err := cache.ScanAll(ctx, target, cache.ScanOptions{
 			ProbeCtx:               pctx,
 			Reporters:              []harnessx.Reporter{otelReporter, reportxReporter, metricsReporter},
 			MaxConcurrency:         scanMaxConcurrency,
 			MaxResourceConcurrency: scanMaxResourceConc,
+			RunOptions: []harnessx.RunOption{
+				harnessx.WithShortCircuit(harnessx.ShortCircuitMode(scanShortCircuit)),
+				harnessx.WithBudget(scanBudget),
+			},
 		})
 		if err != nil {
 			return fmt.Errorf("scanning: %w", err)
@@ -348,6 +366,8 @@ func init() {
 	scanCmd.Flags().StringVar(&scanUnkeyedWordlist, "unkeyed-wordlist", "", "Path to a newline-delimited wordlist of extra candidate names to supplement the bundled header/cookie/query-parameter unkeyed-input mining wordlists (--aggressive)")
 	scanCmd.Flags().IntVar(&scanMaxConcurrency, "max-concurrency", 0, "Maximum concurrent checks (default: number of CPUs)")
 	scanCmd.Flags().IntVar(&scanMaxResourceConc, "max-resource-concurrency", 0, "Maximum concurrent resources per check (default: number of CPUs)")
+	scanCmd.Flags().StringVar(&scanShortCircuit, "short-circuit", string(harnessx.ShortCircuitOff), "Skip checks whose findings are already found on the resource: off, shadow (run everything and record what would be skipped) or on")
+	scanCmd.Flags().IntVar(&scanBudget, "budget", 0, "Maximum number of requests the scan may send, cheapest and most useful checks first (0 = unlimited)")
 
 	cobrareportx.RegisterFormatFlags(scanCmd)
 	cobrareportx.RegisterTransportFlags(scanCmd)

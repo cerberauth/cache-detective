@@ -1,0 +1,10 @@
+id: "cache.unkeyed_header_injection"
+name: "Unkeyed Input Injection"
+description: "Wordlist-driven mining across headers, cookies, and query parameters commonly left unkeyed by CDNs: injects a marker via each candidate and checks whether a follow-up plain request receives the poisoned response — classic web cache poisoning (Kettle, \"Practical Web Cache Poisoning\", 2018; Param Miner)."
+tags: ["security", "cache-poisoning"]
+depends_on: ["cache.discovery"]
+findings: ["unkeyed-input-cache-poisoning"]
+cost:
+  requests: 10
+  weight: heavy
+intrusive: true

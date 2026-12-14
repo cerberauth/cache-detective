@@ -1,0 +1,10 @@
+id: "cache.key_explosion"
+name: "Cache-Key Explosion"
+description: "Requests the resource with many distinct random values for one query parameter and checks whether every value is cached as its own entry (a MISS each time, a HIT on repeat) with no cap. An attacker can then fill the cache with junk entries and force an origin request per unique value, defeating the cache. Needs --max-aggressive-requests of at least 21 and a readable cache-status header; with fewer requests there is no way to tell \"no cap\" from \"a cap higher than the sample\"."
+tags: ["security", "cache-key", "denial-of-service"]
+depends_on: ["cache.discovery", "cache.cpdos"]
+findings: ["cache-key-explosion"]
+cost:
+  requests: 21
+  weight: heavy
+intrusive: true

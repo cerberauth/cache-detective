@@ -1,0 +1,10 @@
+id: "cache.cache_deception"
+name: "Cache Deception"
+description: "Appends a static-file extension / nonexistent sub-path to the resource path and checks whether the (potentially authenticated) origin response gets cached under that URL."
+tags: ["security", "cache-deception"]
+depends_on: ["cache.discovery", "cache.unkeyed_header_injection"]
+findings: ["web-cache-deception"]
+cost:
+  requests: 6
+  weight: medium
+intrusive: true

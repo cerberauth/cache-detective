@@ -2,6 +2,7 @@ package security
 
 import (
 	"context"
+	_ "embed"
 	"fmt"
 	"net/http"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"github.com/cerberauth/harnessx/checkdef"
 
 	"github.com/cerberauth/cache-detective/cache/checkbase"
+	"github.com/cerberauth/cache-detective/findings"
 )
 
 // --- Unkeyed-input exploitation impact assessment (§5) ----------------------
@@ -24,22 +26,11 @@ import (
 // Hat's homepage (X-Forwarded-Host reflected into absolute URLs),
 // unity3d.com (X-Host), data.gov (X-Forwarded-Host inside an i18n JSON
 // config consumed by inline JS), and goodhire.com (X-Forwarded-Server).
-var UnkeyedImpactDef = checkbase.CheckDef{
-	ID:          string(checkbase.CheckIDUnkeyedImpact),
-	Name:        "Unkeyed-Input Exploitation Impact",
-	Description: "For each host-controlling header left out of the cache key, tries payloads that demonstrate a concrete exploitation outcome rather than mere reflection: reflected XSS into an absolute URL/meta tag, open redirect via X-Forwarded-Host + X-Forwarded-Proto/Scheme, DOM-based poisoning via an inline JSON/JS config, and a hijacked <script src>. Each is confirmed the Param Miner way — a follow-up plain request to the same cache-buster-isolated URL must still be served the payload back — proving the shared cache, not just the live origin render, carries it to other callers (Kettle, \"Practical Web Cache Poisoning\", 2018).",
-	Tags:        []string{securityTag, cachePoisoningTag},
-	// DependsOn CPDoSCheck, the tail of the §5 poison chain, joining at the
-	// same level as entanglement/delimiter-mapper/normalization/key-collision:
-	// every probe here lives on its own cache-buster-isolated URL and never
-	// touches the resource's canonical entry, so running concurrently with
-	// those is safe.
-	DependsOn:  []string{string(checkbase.CheckIDDiscovery), string(checkbase.CheckIDCPDoS)},
-	CVSSVector: cvssPoisoning,
-	CVSSScore:  9.3,
-	CWEID:      "CWE-79",
-	OWASP:      owaspMisconfig,
-}
+//
+//go:embed unkeyed_impact/check.yaml
+var unkeyedImpactYAML []byte
+
+var UnkeyedImpactDef = findings.Catalog.MustParseCheckDefYAML("security", unkeyedImpactYAML)
 
 var UnkeyedImpactCheck = checkdef.NewResourceCheck(UnkeyedImpactDef, runUnkeyedImpact)
 
@@ -69,7 +60,7 @@ type impactProbe struct {
 
 func runUnkeyedImpact(ctx context.Context, target harnessx.Target, resource harnessx.Resource, _ harnessx.ResultStore) (harnessx.Result, error) {
 	if !aggressiveGate(target) {
-		return harnessx.Result{}, nil
+		return gatedOff(), nil
 	}
 	pctx := target.Data.(*checkbase.ProbeCtx)
 	budget := pctx.MaxAggressiveRequests
@@ -201,12 +192,13 @@ func runImpactProbe(ctx context.Context, pctx *checkbase.ProbeCtx, resource harn
 		}
 
 		return harnessx.Observation{
-			CheckID:     checkbase.CheckIDUnkeyedImpact,
-			ResourceID:  resource.ID,
-			Title:       p.title,
-			Description: p.describe(header),
-			Evidence:    fmt.Sprintf("injected %s: %s", header, p.payload),
-			Metadata:    map[string]string{checkbase.SeverityKey: p.severity},
+			CheckID:       checkbase.CheckIDUnkeyedImpact,
+			ResourceID:    resource.ID,
+			Title:         p.title,
+			Description:   p.describe(header),
+			Evidence:      fmt.Sprintf("injected %s: %s", header, p.payload),
+			Metadata:      map[string]string{checkbase.SeverityKey: p.severity},
+			Informational: p.severity == checkbase.SeverityInfo,
 		}, true
 	}
 	return harnessx.Observation{}, false

@@ -1,0 +1,9 @@
+id: "cache.consistency"
+name: "Response Consistency & Correctness"
+description: "Validates conditional-request handling (If-None-Match/If-Modified-Since expected to return 304) and redirect caching behavior."
+tags: ["consistency", "validation"]
+depends_on: ["cache.discovery", "cache.cacheability"]
+findings: ["cache-validation-inconsistency"]
+cost:
+  requests: 2
+  weight: light

@@ -38,12 +38,11 @@ func TestUnkeyedHeaderCheck_GatedOffWithoutAggressive(t *testing.T) {
 	summary, err := engine.Run(context.Background(), harnessx.Target{URL: srv.URL, Data: &pctx})
 	require.NoError(t, err)
 
-	// Gated off inside Run (not via harnessx.SkipDecision — see
-	// aggressiveGate's doc comment): the check still executes per-resource,
-	// it just reports nothing back.
+	// Gated off inside Run: the check reports a skipped result, so its
+	// findings are not tested rather than clean.
 	res, ok := findResult(summary, checkbase.CheckIDUnkeyedHeader, "root")
 	require.True(t, ok)
-	assert.False(t, res.Skipped)
+	assert.True(t, res.Skipped)
 	assert.Empty(t, res.Observations)
 }
 
@@ -352,7 +351,7 @@ func TestCPDoSCheck_GatedOffWithoutAggressive(t *testing.T) {
 
 	res, ok := findResult(summary, checkbase.CheckIDCPDoS, "root")
 	require.True(t, ok)
-	assert.False(t, res.Skipped)
+	assert.True(t, res.Skipped)
 	assert.Empty(t, res.Observations)
 }
 

@@ -1,0 +1,9 @@
+id: "static-directory-path-traversal-deception"
+name: "Cache Deception via Static-Directory Path Traversal"
+description: "A path that starts under a static directory and climbs back out is cached because the cache matches its static rule on the raw path."
+link: "https://www.cerberauth.com/docs/security-testing/vulnerabilities/cwe-200-exposure-of-sensitive-information/static-directory-path-traversal-deception/"
+cvss_vector: "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N"
+cvss_score: 7.1
+cwe_id: "CWE-524"
+owasp: "A01:2021"
+tags: ["cache-deception", "path-traversal"]

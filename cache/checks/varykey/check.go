@@ -15,6 +15,7 @@ package varykey
 
 import (
 	"context"
+	_ "embed"
 	"fmt"
 	"net/http"
 	"strings"
@@ -24,26 +25,15 @@ import (
 
 	"github.com/cerberauth/cache-detective/cache/cdn"
 	"github.com/cerberauth/cache-detective/cache/checkbase"
+	"github.com/cerberauth/cache-detective/findings"
 )
 
 // Def describes the cache-key & Vary analysis check.
-var Def = checkbase.CheckDef{
-	ID:          string(checkbase.CheckIDVaryKey),
-	Name:        "Cache Key & Vary Analysis",
-	Description: "Probes what varies the cache key: declared Vary headers, and whether Accept-Encoding/Accept-Language/User-Agent/Cookie/a custom header are actually keyed.",
-	Tags:        []string{"vary", "cache-key"},
-	// DependsOn CPDoSCheck (the tail of the §5 ordering chain — see
-	// security.CPDoSDef), not just Discovery: this check issues its own
-	// plain baseline request, and harnessx runs same-level checks
-	// concurrently. Against a target with a single-slot cache, that plain
-	// GET can win the race and permanently fill the slot with a clean
-	// response before a poisoning check gets a chance to plant its own —
-	// masking a real finding.
-	DependsOn: []string{
-		string(checkbase.CheckIDDiscovery),
-		string(checkbase.CheckIDCPDoS),
-	},
-}
+//
+//go:embed check.yaml
+var checkYAML []byte
+
+var Def = findings.Catalog.MustParseCheckDefYAML("varykey", checkYAML)
 
 // Check runs cache-key analysis against each discovered resource.
 var Check = checkdef.NewResourceCheck(Def, run)
@@ -186,12 +176,14 @@ func credentialLeakFindings(ctx context.Context, pctx *checkbase.ProbeCtx, resou
 
 	finding := func(severity, description string) []harnessx.Observation {
 		return []harnessx.Observation{{
-			CheckID:     checkbase.CheckIDVaryKey,
-			ResourceID:  resource.ID,
-			Title:       "Authenticated response served to unauthenticated request",
-			Description: description,
-			Evidence:    fmt.Sprintf("status=%d, %d-byte body identical with and without credentials; cache state on the credential-less request: %s", anon.StatusCode, len(anon.Body), cdn.Detect(anon.Header).State),
-			Metadata:    map[string]string{checkbase.SeverityKey: severity},
+			CheckID:       checkbase.CheckIDVaryKey,
+			FindingID:     "authenticated-response-served-to-unauthenticated-request",
+			ResourceID:    resource.ID,
+			Title:         "Authenticated response served to unauthenticated request",
+			Description:   description,
+			Evidence:      fmt.Sprintf("status=%d, %d-byte body identical with and without credentials; cache state on the credential-less request: %s", anon.StatusCode, len(anon.Body), cdn.Detect(anon.Header).State),
+			Metadata:      map[string]string{checkbase.SeverityKey: severity},
+			Informational: severity == checkbase.SeverityInfo,
 		}}
 	}
 
@@ -226,6 +218,7 @@ func findingsFrom(res Result, resourceID string) []harnessx.Observation {
 		case p.Keyed && !p.Declared:
 			obs = append(obs, harnessx.Observation{
 				CheckID:     checkbase.CheckIDVaryKey,
+				FindingID:   "undeclared-cache-key-input",
 				ResourceID:  resourceID,
 				Title:       fmt.Sprintf("Undeclared cache-key input: %s", p.Dimension),
 				Description: fmt.Sprintf("varying %s changed the response, but it is not declared in Vary — a cache-poisoning surface if the value is attacker-controlled", p.Dimension),
@@ -234,12 +227,13 @@ func findingsFrom(res Result, resourceID string) []harnessx.Observation {
 			})
 		case !p.Keyed && p.Declared:
 			obs = append(obs, harnessx.Observation{
-				CheckID:     checkbase.CheckIDVaryKey,
-				ResourceID:  resourceID,
-				Title:       fmt.Sprintf("Declared Vary dimension has no observed effect: %s", p.Dimension),
-				Description: fmt.Sprintf("%s is declared in Vary, but varying it produced no observable difference — likely inflates cache fragmentation for no benefit", p.Dimension),
-				Evidence:    p.Evidence,
-				Metadata:    map[string]string{checkbase.SeverityKey: checkbase.SeverityInfo},
+				CheckID:       checkbase.CheckIDVaryKey,
+				ResourceID:    resourceID,
+				Title:         fmt.Sprintf("Declared Vary dimension has no observed effect: %s", p.Dimension),
+				Description:   fmt.Sprintf("%s is declared in Vary, but varying it produced no observable difference — likely inflates cache fragmentation for no benefit", p.Dimension),
+				Evidence:      p.Evidence,
+				Metadata:      map[string]string{checkbase.SeverityKey: checkbase.SeverityInfo},
+				Informational: true,
 			})
 		}
 	}

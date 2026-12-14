@@ -2,6 +2,7 @@ package security
 
 import (
 	"context"
+	_ "embed"
 	"fmt"
 	"io"
 	"net/http"
@@ -13,25 +14,15 @@ import (
 	"github.com/cerberauth/harnessx/checkdef"
 
 	"github.com/cerberauth/cache-detective/cache/checkbase"
+	"github.com/cerberauth/cache-detective/findings"
 )
 
 // --- Web cache entanglement: fat GET & parameter cloaking (§5) -------------
 
-var EntanglementDef = checkbase.CheckDef{
-	ID:          string(checkbase.CheckIDEntanglement),
-	Name:        "Web Cache Entanglement (Fat GET & Parameter Cloaking)",
-	Description: "Looks for request inputs the origin parses but the cache key ignores: a GET request body that overrides the query string (\"fat GET\"), and a query parameter hidden behind a \";\" the cache stops reading at but the origin treats as a parameter separator (\"parameter cloaking\"). Each is confirmed the Param Miner way — a marker injected via the input must be served back to a follow-up plain request (Kettle, \"Web Cache Entanglement: Novel Pathways to Poisoning\", Black Hat USA 2020).",
-	Tags:        []string{securityTag, cachePoisoningTag, cacheKeyTag, "fat-get", "parameter-cloaking"},
-	// DependsOn CPDoSCheck, the tail of the §5 poison chain, and joins at the
-	// same level as varykey/delimiter-mapper. Unlike the chain's older
-	// members this check never touches the resource's canonical entry: every
-	// poison/confirm pair lives on its own cache-buster-isolated URL.
-	DependsOn:  []string{string(checkbase.CheckIDDiscovery), string(checkbase.CheckIDCPDoS)},
-	CVSSVector: cvssPoisoning,
-	CVSSScore:  9.3,
-	CWEID:      "CWE-436",
-	OWASP:      owaspMisconfig,
-}
+//go:embed cache_entanglement/check.yaml
+var entanglementYAML []byte
+
+var EntanglementDef = findings.Catalog.MustParseCheckDefYAML("security", entanglementYAML)
 
 var EntanglementCheck = checkdef.NewResourceCheck(EntanglementDef, runEntanglement)
 
@@ -52,7 +43,7 @@ var cloakedParamWordlist = []string{
 
 func runEntanglement(ctx context.Context, target harnessx.Target, resource harnessx.Resource, _ harnessx.ResultStore) (harnessx.Result, error) {
 	if !aggressiveGate(target) {
-		return harnessx.Result{}, nil
+		return gatedOff(), nil
 	}
 	pctx := target.Data.(*checkbase.ProbeCtx)
 	budget := pctx.MaxAggressiveRequests

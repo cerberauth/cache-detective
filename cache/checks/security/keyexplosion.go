@@ -2,6 +2,7 @@ package security
 
 import (
 	"context"
+	_ "embed"
 	"fmt"
 
 	"github.com/cerberauth/harnessx"
@@ -9,21 +10,15 @@ import (
 
 	"github.com/cerberauth/cache-detective/cache/cdn"
 	"github.com/cerberauth/cache-detective/cache/checkbase"
+	"github.com/cerberauth/cache-detective/findings"
 )
 
 // --- Cache-key explosion (§5) ----------------------------------------------
 
-var KeyExplosionDef = checkbase.CheckDef{
-	ID:          string(checkbase.CheckIDKeyExplosion),
-	Name:        "Cache-Key Explosion",
-	Description: "Requests the resource with many distinct random values for one query parameter and checks whether every value is cached as its own entry (a MISS each time, a HIT on repeat) with no cap. An attacker can then fill the cache with junk entries and force an origin request per unique value, defeating the cache. Needs --max-aggressive-requests of at least 21 and a readable cache-status header; with fewer requests there is no way to tell \"no cap\" from \"a cap higher than the sample\".",
-	Tags:        []string{securityTag, cacheKeyTag, "denial-of-service"},
-	// Same ordering rationale as EntanglementDef.
-	DependsOn:  []string{string(checkbase.CheckIDDiscovery), string(checkbase.CheckIDCPDoS)},
-	CVSSVector: "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
-	CVSSScore:  5.3,
-	CWEID:      "CWE-400",
-}
+//go:embed key_explosion/check.yaml
+var keyExplosionYAML []byte
+
+var KeyExplosionDef = findings.Catalog.MustParseCheckDefYAML("security", keyExplosionYAML)
 
 var KeyExplosionCheck = checkdef.NewResourceCheck(KeyExplosionDef, runKeyExplosion)
 
@@ -41,7 +36,7 @@ const keyExplosionFallbackParam = "cd_key"
 
 func runKeyExplosion(ctx context.Context, target harnessx.Target, resource harnessx.Resource, _ harnessx.ResultStore) (harnessx.Result, error) {
 	if !aggressiveGate(target) {
-		return harnessx.Result{}, nil
+		return gatedOff(), nil
 	}
 	pctx := target.Data.(*checkbase.ProbeCtx)
 	if pctx.MaxAggressiveRequests < keyExplosionProbes+1 {

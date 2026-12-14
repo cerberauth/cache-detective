@@ -1,0 +1,6 @@
+id: "stale-directives-not-honored"
+name: "stale-while-revalidate / stale-if-error Not Honored"
+description: "The fronting cache declares stale-while-revalidate or stale-if-error but does not behave as declared."
+link: "https://www.cerberauth.com/docs/security-testing/vulnerabilities/cwe-16-configuration/stale-directives-not-honored/"
+cwe_id: "CWE-16"
+tags: ["caching"]

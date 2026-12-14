@@ -224,8 +224,8 @@ func Checks() []harnessx.Check {
 	return checks
 }
 
-// CheckDefs returns per-check metadata (name, CVSS, CWE, OWASP, link,
-// description) keyed by CheckID, for callers that need to enrich results
+// CheckDefs returns per-check metadata (name, description, findings, cost)
+// keyed by CheckID, for callers that need to enrich results
 // outside of ScanAll (e.g. a harnessx.Reporter).
 func CheckDefs() map[harnessx.CheckID]checkbase.CheckDef {
 	_, defs := BuildChecks()

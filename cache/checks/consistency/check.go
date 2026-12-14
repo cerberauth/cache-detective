@@ -6,6 +6,7 @@ package consistency
 
 import (
 	"context"
+	_ "embed"
 	"fmt"
 	"net/http"
 	"time"
@@ -15,16 +16,15 @@ import (
 
 	"github.com/cerberauth/cache-detective/cache/checkbase"
 	"github.com/cerberauth/cache-detective/cache/checks/cacheability"
+	"github.com/cerberauth/cache-detective/findings"
 )
 
 // Def describes the response-consistency check.
-var Def = checkbase.CheckDef{
-	ID:          string(checkbase.CheckIDConsistency),
-	Name:        "Response Consistency & Correctness",
-	Description: "Validates conditional-request handling (If-None-Match/If-Modified-Since expected to return 304) and redirect caching behavior.",
-	Tags:        []string{"consistency", "validation"},
-	DependsOn:   []string{string(checkbase.CheckIDDiscovery), string(checkbase.CheckIDCacheability)},
-}
+//
+//go:embed check.yaml
+var checkYAML []byte
+
+var Def = findings.Catalog.MustParseCheckDefYAML("consistency", checkYAML)
 
 // Check runs response-consistency validation against each resource.
 var Check = checkdef.NewResourceCheck(Def, run)

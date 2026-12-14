@@ -1,0 +1,9 @@
+id: "url-parser-discrepancy-poisoning"
+name: "Cache-Key Poisoning via URL-Parser Discrepancy"
+description: "Differences between how the cache and the origin parse the URL let an attacker choose which cache key receives a response that reflects attacker input."
+link: "https://www.cerberauth.com/docs/security-testing/vulnerabilities/cwe-435-improper-interaction-between-entities/url-parser-discrepancy-poisoning/"
+cvss_vector: "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N"
+cvss_score: 9.3
+cwe_id: "CWE-444"
+owasp: "A05:2021"
+tags: ["cache-poisoning"]

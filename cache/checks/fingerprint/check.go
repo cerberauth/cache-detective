@@ -9,6 +9,7 @@ package fingerprint
 
 import (
 	"context"
+	_ "embed"
 	"fmt"
 	"net"
 	"net/url"
@@ -19,16 +20,15 @@ import (
 	"github.com/cerberauth/cache-detective/cache/cdn"
 	"github.com/cerberauth/cache-detective/cache/checkbase"
 	"github.com/cerberauth/cache-detective/cache/checks/livestate"
+	"github.com/cerberauth/cache-detective/findings"
 )
 
 // Def describes the CDN/proxy fingerprinting check.
-var Def = checkbase.CheckDef{
-	ID:          string(checkbase.CheckIDFingerprint),
-	Name:        "CDN/Proxy Fingerprinting",
-	Description: "Identifies the fronting CDN/reverse-proxy via CNAME chain resolution and Server/Via header matching, and flags multi-tier caching (edge + shield/regional layer) evidence.",
-	Tags:        []string{"fingerprint", "cdn"},
-	DependsOn:   []string{string(checkbase.CheckIDDiscovery), string(checkbase.CheckIDLiveState)},
-}
+//
+//go:embed check.yaml
+var checkYAML []byte
+
+var Def = findings.Catalog.MustParseCheckDefYAML("fingerprint", checkYAML)
 
 // Check runs CDN fingerprinting against each discovered resource.
 var Check = checkdef.NewResourceCheck(Def, run)
@@ -110,11 +110,12 @@ func run(ctx context.Context, _ harnessx.Target, resource harnessx.Resource, sto
 	var obs []harnessx.Observation
 	if res.MultiTier {
 		obs = append(obs, harnessx.Observation{
-			CheckID:     checkbase.CheckIDFingerprint,
-			ResourceID:  resource.ID,
-			Title:       "Multi-tier caching detected",
-			Description: fmt.Sprintf("evidence of more than one cache tier (edge + shield/regional): %v", res.TierEvidence),
-			Metadata:    map[string]string{checkbase.SeverityKey: checkbase.SeverityInfo},
+			CheckID:       checkbase.CheckIDFingerprint,
+			ResourceID:    resource.ID,
+			Title:         "Multi-tier caching detected",
+			Description:   fmt.Sprintf("evidence of more than one cache tier (edge + shield/regional): %v", res.TierEvidence),
+			Metadata:      map[string]string{checkbase.SeverityKey: checkbase.SeverityInfo},
+			Informational: true,
 		})
 	}
 

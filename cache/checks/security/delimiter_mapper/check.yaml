@@ -1,0 +1,10 @@
+id: "cache.delimiter_mapper"
+name: "Delimiter & Normalization Discrepancy Mapper"
+description: "Maps characters the origin treats as a path delimiter (truncating its route there) but a fronting cache keys on verbatim, characters the cache truncates its key at but the origin routes on in full, plus whether the origin collapses encoded/plain dot-segment traversal and whether the cache normalizes that traversal before or after applying its cache rules — the foundation discrepancy behind both cache-key poisoning and cache deception (Doyhenard, \"Gotta cache 'em all\", Black Hat USA 2024). Per-origin results are recorded in the CDN quirk store (cdn.DiscoveredQuirks) for reuse."
+tags: ["security", "cache-deception", "cache-key"]
+depends_on: ["cache.discovery", "cache.cpdos"]
+findings: ["cache-origin-delimiter-discrepancy"]
+cost:
+  requests: 10
+  weight: heavy
+intrusive: true

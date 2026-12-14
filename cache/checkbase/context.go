@@ -143,11 +143,9 @@ type AuthProfile struct {
 
 // SeverityKey is the Observation.Metadata key every check uses to attach an
 // advisory severity hint to a finding. harnessreport scores a finding from
-// its *check's* CheckDef.CVSSScore (set once per check, not per
-// observation), so this key exists for tooling that reads
-// Observation.Metadata directly and wants a finer-grained hint than that
-// check-wide score — see the "Design notes" section of the README for why
-// findings are split across CheckIDs by severity instead.
+// the CVSS of its finding type, not per observation, so this key exists for
+// tooling that reads Observation.Metadata directly and wants a finer-grained
+// hint; an observation whose hint is info is reported as informational.
 const SeverityKey = "severity"
 
 // Severity hint values for SeverityKey.
@@ -288,7 +286,7 @@ const (
 	CheckIDStaleServing harnessx.CheckID = "cache.stale_serving"
 	// CheckIDAuthCacheable is the security-relevant "authenticated response
 	// marked cacheable" misconfiguration check, split out from
-	// CheckIDCacheability so it can carry its own CVSS/CWE severity.
+	// CheckIDCacheability so it reports its own finding.
 	CheckIDAuthCacheable harnessx.CheckID = "cache.authenticated_cacheable"
 	// CheckIDSessionCacheable is the "cacheable response sets a cookie"
 	// misconfiguration check — the unauthenticated-request counterpart of

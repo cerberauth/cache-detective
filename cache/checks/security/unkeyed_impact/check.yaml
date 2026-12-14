@@ -1,0 +1,10 @@
+id: "cache.unkeyed_impact"
+name: "Unkeyed-Input Exploitation Impact"
+description: "For each host-controlling header left out of the cache key, tries payloads that demonstrate a concrete exploitation outcome rather than mere reflection: reflected XSS into an absolute URL/meta tag, open redirect via X-Forwarded-Host + X-Forwarded-Proto/Scheme, DOM-based poisoning via an inline JSON/JS config, and a hijacked <script src>. Each is confirmed the Param Miner way — a follow-up plain request to the same cache-buster-isolated URL must still be served the payload back — proving the shared cache, not just the live origin render, carries it to other callers (Kettle, \"Practical Web Cache Poisoning\", 2018)."
+tags: ["security", "cache-poisoning"]
+depends_on: ["cache.discovery", "cache.cpdos"]
+findings: ["unkeyed-header-exploitation"]
+cost:
+  requests: 10
+  weight: medium
+intrusive: true

@@ -1,0 +1,10 @@
+id: "cache.cache_entanglement"
+name: "Web Cache Entanglement (Fat GET & Parameter Cloaking)"
+description: "Looks for request inputs the origin parses but the cache key ignores: a GET request body that overrides the query string (\"fat GET\"), and a query parameter hidden behind a \";\" the cache stops reading at but the origin treats as a parameter separator (\"parameter cloaking\"). Each is confirmed the Param Miner way — a marker injected via the input must be served back to a follow-up plain request (Kettle, \"Web Cache Entanglement: Novel Pathways to Poisoning\", Black Hat USA 2020)."
+tags: ["security", "cache-poisoning", "cache-key", "fat-get", "parameter-cloaking"]
+depends_on: ["cache.discovery", "cache.cpdos"]
+findings: ["fat-get-parameter-cloaking"]
+cost:
+  requests: 6
+  weight: medium
+intrusive: true

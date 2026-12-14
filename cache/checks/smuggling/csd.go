@@ -94,6 +94,7 @@ func probeClientSideDesync(resource harnessx.Resource, baseline checkbase.Exchan
 
 	return harnessx.Observation{
 		CheckID:     checkbase.CheckIDSmuggling,
+		FindingID:   "client-side-desync",
 		ResourceID:  resource.ID,
 		Title:       "Client-side desync (CSD) precondition",
 		Description: "a kept-alive redirect response carried more bytes on the wire than its own declared Content-Length — the server-side precondition for client-side desync: a browser that reuses this connection for its next same-origin request would prepend the server's own leftover bytes onto that request, letting an attacker who controls what lands in the leftover (e.g. a reflected value in this response) smuggle arbitrary content into a victim's own subsequent request (Kettle, \"Browser-Powered Desync Attacks\", 2022). Not a confirmed exploit — a real CSD attack needs a victim's browser to reuse the connection, which this scanner can't simulate",

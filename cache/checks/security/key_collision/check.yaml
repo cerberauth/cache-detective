@@ -1,0 +1,10 @@
+id: "cache.key_collision"
+name: "Cache-Key Path Collision"
+description: "Detects a cache that normalizes \"../\" segments before computing its cache key while the origin routes the raw path: a request for /static/x/../../victim is served by the origin as static content, but stored under the key /victim — so one request can overwrite any other path's cache entry (\"cache what/where\", Doyhenard, \"Gotta cache 'em all\", Black Hat USA 2024). Probed against a random, never-used path so no real entry is ever overwritten."
+tags: ["security", "cache-poisoning", "cache-key"]
+depends_on: ["cache.discovery", "cache.cpdos"]
+findings: ["cache-key-path-collision"]
+cost:
+  requests: 6
+  weight: medium
+intrusive: true

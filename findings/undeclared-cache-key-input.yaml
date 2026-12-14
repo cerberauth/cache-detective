@@ -1,0 +1,9 @@
+id: "undeclared-cache-key-input"
+name: "Undeclared Cache-Key Input"
+description: "A request header changes the response but is not declared in Vary, so a cache can serve one variant to a request that should have received another."
+link: "https://www.cerberauth.com/docs/security-testing/vulnerabilities/cwe-435-improper-interaction-between-entities/undeclared-cache-key-input/"
+cvss_vector: "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N"
+cvss_score: 6.9
+cwe_id: "CWE-444"
+owasp: "API8:2023"
+tags: ["caching"]

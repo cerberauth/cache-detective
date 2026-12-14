@@ -65,7 +65,7 @@ func TestURLParserDiscrepancy_GatedOffWithoutAggressive(t *testing.T) {
 	defer srv.Close()
 
 	res := runChain(t, (&checkbase.ProbeCtx{Probe: probe.New()}).WithDefaults(), srv.URL, "/", checkbase.CheckIDURLParserDiscrepancy, security.URLParserDiscrepancyCheck, security.DelimiterMapperCheck)
-	assert.False(t, res.Skipped)
+	assert.True(t, res.Skipped)
 	assert.Empty(t, res.Observations)
 }
 

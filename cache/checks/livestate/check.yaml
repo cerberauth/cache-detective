@@ -1,0 +1,9 @@
+id: "cache.live_state"
+name: "Live Cache State Detection"
+description: "Issues N probe requests per resource and classifies each response's live cache state (HIT/MISS/STALE/EXPIRED/BYPASS) from known CDN headers, falling back to a timing/Age heuristic when no explicit header is present."
+tags: ["live-state", "cdn"]
+depends_on: ["cache.discovery", "cache.cacheability"]
+findings: ["non-cacheable-response-served-from-cache"]
+cost:
+  requests: 3
+  weight: medium

@@ -1,0 +1,9 @@
+id: "session-content-served-from-cache"
+name: "Shared Cache Serving Session-Specific Content"
+description: "A response carrying a session cookie, a CSRF token or another session-specific marker was observed being served from a shared cache."
+link: "https://www.cerberauth.com/docs/security-testing/vulnerabilities/cwe-200-exposure-of-sensitive-information/session-content-served-from-cache/"
+cvss_vector: "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N"
+cvss_score: 8.7
+cwe_id: "CWE-524"
+owasp: "A01:2021"
+tags: ["caching", "information-disclosure", "session-management"]

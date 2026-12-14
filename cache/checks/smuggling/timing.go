@@ -89,6 +89,7 @@ func probeDesyncTiming(resource harnessx.Resource, baseline time.Duration, budge
 		return []harnessx.Observation{{
 			CheckID:     checkbase.CheckIDSmuggling,
 			ResourceID:  resource.ID,
+			FindingID:   "request-smuggling",
 			Title:       fmt.Sprintf("Possible request smuggling (%s timing)", v.name),
 			Description: fmt.Sprintf("a %s-style request with a Content-Length/Transfer-Encoding disagreement took %s to answer (or never did), against a %s baseline — consistent with one tier reading the request body by a different rule than the other and being left waiting for a request line that never arrives. This is a timing signal, not a destructive confirmation: a WAF/rate-limiter deliberately slowing malformed requests can produce the same symptom, so treat this as a strong lead to confirm manually (Kettle, \"HTTP Desync Attacks\", 2019) before reporting it as exploitable", v.name, elapsed, baseline),
 			Evidence:    fmt.Sprintf("variant=%s elapsed=%s baseline=%s", v.name, elapsed, baseline),

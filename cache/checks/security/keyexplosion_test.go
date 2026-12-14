@@ -51,7 +51,7 @@ func TestKeyExplosion_GatedOffWithoutAggressive(t *testing.T) {
 	pctx := aggressiveCtx(30)
 	pctx.Aggressive = false
 	res := runChain(t, pctx, srv.URL, "/search?q=test", checkbase.CheckIDKeyExplosion, security.KeyExplosionCheck)
-	assert.False(t, res.Skipped)
+	assert.True(t, res.Skipped)
 	assert.Empty(t, res.Observations)
 }
 

@@ -8,6 +8,7 @@ package security
 
 import (
 	"context"
+	_ "embed"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -20,21 +21,10 @@ import (
 	"github.com/cerberauth/cache-detective/cache/cdn"
 	"github.com/cerberauth/cache-detective/cache/checkbase"
 	"github.com/cerberauth/cache-detective/cache/checks/cacheability"
+	"github.com/cerberauth/cache-detective/findings"
 )
 
-// securityTag is applied to every CheckDef in this package.
-const securityTag = "security"
-
 const (
-	cacheDeceptionTag = "cache-deception"
-	cacheKeyTag       = "cache-key"
-
-	cvssPoisoning = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:N"
-	cvssDeception = "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:N/A:N"
-
-	owaspMisconfig     = "A05:2021-Security Misconfiguration"
-	owaspAccessControl = "A01:2021-Broken Access Control"
-
 	// langParam is a common locale parameter name shared by the wordlists.
 	langParam = "lang"
 
@@ -44,58 +34,29 @@ const (
 	// impact, URL-parser discrepancy poisoning) — kept as one constant rather than a repeated literal.
 	headerXForwardedHost = "X-Forwarded-Host"
 
-	// cweUnkeyedInput is CWE-444 (Inconsistent Interpretation of HTTP
-	// Requests, "HTTP Request/Response Smuggling") — shared by every check
-	// whose finding is an input the origin honors but the cache key
-	// ignores.
-	cweUnkeyedInput = "CWE-444"
-
 	// traversalFormPlain labels the unencoded "../" dot-segment spelling,
 	// shared across the checks that try it alongside an encoded form.
 	traversalFormPlain = "plain"
 )
 
-// cachePoisoningTag is applied to every CheckDef here that can plant
-// attacker-controlled content into a shared cache (as opposed to
-// cache-deception, which exfiltrates rather than plants).
-const cachePoisoningTag = "cache-poisoning"
-
-// cweCacheDeception is CWE-524 (Use of Cache Containing Sensitive
-// Information) — shared by the path-confusion, error-caching, and
-// delimiter-mapper checks, all of which describe a cache serving content it
-// shouldn't.
-const cweCacheDeception = "CWE-524"
-
-// aggressiveGate reports whether a security check should actually run.
-// Deliberately not wired as a harnessx.SkipDecision (checkdef.WithSkip):
-// harnessreport turns *every* check-level skip into a reportx Finding
-// (using the check's Name/CVSS as if it were an inert placeholder), with
-// no way to tell "explicitly gated off by design" apart from "found
-// nothing" or "genuinely vulnerable" in the JSON output. Since these
-// checks are gated off on every default (non-aggressive) scan, wiring
-// them through Skip would put a misleading entry per check in every report.
-// Checking the gate inside Run instead, and returning a plain empty
-// Result, avoids that: harnessreport only emits a Finding for a Result
-// that carries Observations or Data, so "gated off" produces no report
-// entry at all. See the README's "Known limitations" section.
+// aggressiveGate reports whether a security check should actually run. A
+// check gated off returns gatedOff, a skipped result, so its findings are
+// reported as not tested rather than tested clean.
 func aggressiveGate(target harnessx.Target) bool {
 	pctx, ok := target.Data.(*checkbase.ProbeCtx)
 	return ok && pctx.Aggressive
 }
 
+func gatedOff() harnessx.Result {
+	return harnessx.Result{Skipped: true, SkipReason: "requires --aggressive"}
+}
+
 // --- Unkeyed header injection (§5) -----------------------------------------
 
-var UnkeyedHeaderDef = checkbase.CheckDef{
-	ID:          string(checkbase.CheckIDUnkeyedHeader),
-	Name:        "Unkeyed Input Injection",
-	Description: "Wordlist-driven mining across headers, cookies, and query parameters commonly left unkeyed by CDNs: injects a marker via each candidate and checks whether a follow-up plain request receives the poisoned response — classic web cache poisoning (Kettle, \"Practical Web Cache Poisoning\", 2018; Param Miner).",
-	Tags:        []string{securityTag, cachePoisoningTag},
-	DependsOn:   []string{string(checkbase.CheckIDDiscovery)},
-	CVSSVector:  cvssPoisoning,
-	CVSSScore:   9.3,
-	CWEID:       cweUnkeyedInput,
-	OWASP:       owaspMisconfig,
-}
+//go:embed unkeyed_header_injection/check.yaml
+var unkeyedHeaderYAML []byte
+
+var UnkeyedHeaderDef = findings.Catalog.MustParseCheckDefYAML("security", unkeyedHeaderYAML)
 
 var UnkeyedHeaderCheck = checkdef.NewResourceCheck(UnkeyedHeaderDef, runUnkeyedHeader)
 
@@ -126,7 +87,7 @@ type unkeyedAxis struct {
 
 func runUnkeyedHeader(ctx context.Context, target harnessx.Target, resource harnessx.Resource, _ harnessx.ResultStore) (harnessx.Result, error) {
 	if !aggressiveGate(target) {
-		return harnessx.Result{}, nil
+		return gatedOff(), nil
 	}
 	pctx := target.Data.(*checkbase.ProbeCtx)
 
@@ -297,24 +258,10 @@ func containsHeaderValue(h http.Header, marker string) bool {
 
 // --- Cache deception (§5) --------------------------------------------------
 
-var CacheDeceptionDef = checkbase.CheckDef{
-	ID:          string(checkbase.CheckIDCacheDeception),
-	Name:        "Cache Deception",
-	Description: "Appends a static-file extension / nonexistent sub-path to the resource path and checks whether the (potentially authenticated) origin response gets cached under that URL.",
-	Tags:        []string{securityTag, cacheDeceptionTag},
-	// DependsOn UnkeyedHeaderCheck, not just Discovery: both checks issue a
-	// plain baseline GET at the same resource, and harnessx runs same-level
-	// checks concurrently. Against a single-slot demo cache, this check's
-	// own baseline request landing between UnkeyedHeaderCheck's poison and
-	// confirm requests would silently overwrite the poisoned entry with a
-	// clean one, masking that finding. See ResponseSplittingDef below for
-	// the same reasoning.
-	DependsOn:  []string{string(checkbase.CheckIDDiscovery), string(checkbase.CheckIDUnkeyedHeader)},
-	CVSSVector: cvssDeception,
-	CVSSScore:  8.1,
-	CWEID:      cweCacheDeception,
-	OWASP:      owaspAccessControl,
-}
+//go:embed cache_deception/check.yaml
+var cacheDeceptionYAML []byte
+
+var CacheDeceptionDef = findings.Catalog.MustParseCheckDefYAML("security", cacheDeceptionYAML)
 
 var CacheDeceptionCheck = checkdef.NewResourceCheck(CacheDeceptionDef, runCacheDeception)
 
@@ -349,7 +296,7 @@ func buildDeceptionSuffixes() []string {
 
 func runCacheDeception(ctx context.Context, target harnessx.Target, resource harnessx.Resource, _ harnessx.ResultStore) (harnessx.Result, error) {
 	if !aggressiveGate(target) {
-		return harnessx.Result{}, nil
+		return gatedOff(), nil
 	}
 	pctx := target.Data.(*checkbase.ProbeCtx)
 
@@ -404,12 +351,13 @@ func runCacheDeception(ctx context.Context, target harnessx.Target, resource har
 			}
 
 			obs = append(obs, harnessx.Observation{
-				CheckID:     checkbase.CheckIDCacheDeception,
-				ResourceID:  resource.ID,
-				Title:       "Cache deception via path confusion",
-				Description: fmt.Sprintf("appending %q to the resource path still served the original (identical) response body, and that response looks cacheable — a static-extension/path-confusion cache-deception surface: %s, not a generic page anyone could already reach", suffix, sensitivity),
-				Evidence:    "probed: " + deceptiveURL,
-				Metadata:    map[string]string{checkbase.SeverityKey: severity},
+				CheckID:       checkbase.CheckIDCacheDeception,
+				ResourceID:    resource.ID,
+				Title:         "Cache deception via path confusion",
+				Description:   fmt.Sprintf("appending %q to the resource path still served the original (identical) response body, and that response looks cacheable — a static-extension/path-confusion cache-deception surface: %s, not a generic page anyone could already reach", suffix, sensitivity),
+				Evidence:      "probed: " + deceptiveURL,
+				Metadata:      map[string]string{checkbase.SeverityKey: severity},
+				Informational: severity == checkbase.SeverityInfo,
 			})
 		}
 	}
@@ -447,27 +395,16 @@ func cacheableResponse(method string, statusCode int, h http.Header) bool {
 
 // --- Error-response caching (§5) -------------------------------------------
 
-var ErrorCachingDef = checkbase.CheckDef{
-	ID:          string(checkbase.CheckIDErrorCaching),
-	Name:        "Error Response Caching",
-	Description: "Requests a resource with a deliberately invalid Accept/cache-buster to provoke a 4xx/5xx and checks whether the error response itself is cached longer than intended.",
-	Tags:        []string{securityTag, "error-caching"},
-	// DependsOn CacheDeceptionCheck (and transitively UnkeyedHeaderCheck),
-	// not just Discovery — same same-level-race reasoning as
-	// CacheDeceptionDef above: this check's own request to the resource
-	// could otherwise land between another security check's poison/confirm
-	// pair and mask its finding.
-	DependsOn:  []string{string(checkbase.CheckIDDiscovery), string(checkbase.CheckIDCacheDeception)},
-	CVSSVector: "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
-	CVSSScore:  5.3,
-	CWEID:      cweCacheDeception,
-}
+//go:embed error_caching/check.yaml
+var errorCachingYAML []byte
+
+var ErrorCachingDef = findings.Catalog.MustParseCheckDefYAML("security", errorCachingYAML)
 
 var ErrorCachingCheck = checkdef.NewResourceCheck(ErrorCachingDef, runErrorCaching)
 
 func runErrorCaching(ctx context.Context, target harnessx.Target, resource harnessx.Resource, _ harnessx.ResultStore) (harnessx.Result, error) {
 	if !aggressiveGate(target) {
-		return harnessx.Result{}, nil
+		return gatedOff(), nil
 	}
 	pctx := target.Data.(*checkbase.ProbeCtx)
 
@@ -512,31 +449,16 @@ func runErrorCaching(ctx context.Context, target harnessx.Target, resource harne
 
 // --- Response splitting via cache-key manipulation (§5) --------------------
 
-var ResponseSplittingDef = checkbase.CheckDef{
-	ID:          string(checkbase.CheckIDResponseSplitting),
-	Name:        "Response Splitting via Cache-Key Manipulation",
-	Description: "Injects a CRLF-encoded header/path fragment into an unkeyed input and checks whether it's reflected as literal injected headers in the (potentially cached) response — HTTP response splitting exploitable through the cache.",
-	Tags:        []string{securityTag, cachePoisoningTag, "response-splitting"},
-	// Depends on ErrorCachingCheck (and transitively CacheDeceptionCheck,
-	// UnkeyedHeaderCheck), not just discovery: every §5 check probes or
-	// poisons the same resource, and harnessx runs same-level checks
-	// concurrently — without a full chain of ordering, one check's request
-	// can land between another's poison/confirm pair and mask its finding.
-	// This DependsOn chain (UnkeyedHeader -> CacheDeception -> ErrorCaching
-	// -> ResponseSplitting) runs every §5 check strictly one at a time
-	// against a given resource; it isn't unique to cache-detective's test
-	// suite.
-	DependsOn:  []string{string(checkbase.CheckIDDiscovery), string(checkbase.CheckIDErrorCaching)},
-	CVSSVector: cvssPoisoning,
-	CVSSScore:  9.3,
-	CWEID:      "CWE-113",
-}
+//go:embed response_splitting/check.yaml
+var responseSplittingYAML []byte
+
+var ResponseSplittingDef = findings.Catalog.MustParseCheckDefYAML("security", responseSplittingYAML)
 
 var ResponseSplittingCheck = checkdef.NewResourceCheck(ResponseSplittingDef, runResponseSplitting)
 
 func runResponseSplitting(ctx context.Context, target harnessx.Target, resource harnessx.Resource, _ harnessx.ResultStore) (harnessx.Result, error) {
 	if !aggressiveGate(target) {
-		return harnessx.Result{}, nil
+		return gatedOff(), nil
 	}
 	pctx := target.Data.(*checkbase.ProbeCtx)
 	const injectedHeaderName = "X-Cache-Detective-Injected"
@@ -589,23 +511,10 @@ func withMarkerQuery(resourceURL, payload string) string {
 
 // --- Cache-Poisoned Denial of Service / CPDoS (§5) --------------------------
 
-var CPDoSDef = checkbase.CheckDef{
-	ID:          string(checkbase.CheckIDCPDoS),
-	Name:        "Cache-Poisoned Denial of Service (CPDoS)",
-	Description: "Provokes an origin error via an oversized header block, an HTTP meta-character in an existing query value, or a method-override header, then checks whether a follow-up plain request is served the same error back — the three variants (HHO/HMC/HMO) from the original 2019 CPDoS disclosure (see cdn.Registry's cpdos-2019 Quirk).",
-	Tags:        []string{securityTag, cachePoisoningTag, "cpdos", "denial-of-service"},
-	// DependsOn ResponseSplittingCheck, the previous tail of the §5
-	// ordering chain (UnkeyedHeader -> CacheDeception -> ErrorCaching ->
-	// ResponseSplitting), making this check the new tail — see
-	// cacheability.Def/varykey.Def, which now depend on CPDoSCheck
-	// instead. Same same-level-race reasoning as the others: every §5
-	// check probes or poisons the same resource, and harnessx runs
-	// same-level checks concurrently.
-	DependsOn:  []string{string(checkbase.CheckIDDiscovery), string(checkbase.CheckIDResponseSplitting)},
-	CVSSVector: "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
-	CVSSScore:  7.5,
-	CWEID:      cweUnkeyedInput,
-}
+//go:embed cpdos/check.yaml
+var cPDoSYAML []byte
+
+var CPDoSDef = findings.Catalog.MustParseCheckDefYAML("security", cPDoSYAML)
 
 var CPDoSCheck = checkdef.NewResourceCheck(CPDoSDef, runCPDoS)
 
@@ -623,7 +532,7 @@ var cpdosMetaCharacters = []string{"\x00", "\r", "\n"}
 
 func runCPDoS(ctx context.Context, target harnessx.Target, resource harnessx.Resource, _ harnessx.ResultStore) (harnessx.Result, error) {
 	if !aggressiveGate(target) {
-		return harnessx.Result{}, nil
+		return gatedOff(), nil
 	}
 	pctx := target.Data.(*checkbase.ProbeCtx)
 	budget := pctx.MaxAggressiveRequests
@@ -806,12 +715,13 @@ func probeCPDoSMethodOverride(ctx context.Context, pctx *checkbase.ProbeCtx, res
 			}
 
 			return harnessx.Observation{
-				CheckID:     checkbase.CheckIDCPDoS,
-				ResourceID:  resource.ID,
-				Title:       "CPDoS via method override (HMO)",
-				Description: fmt.Sprintf("a GET carrying %s: %s honored by the origin provoked a %d error, and a follow-up plain GET received the same error — the cache keyed on the real GET method/line, unaware the override header changed how the origin handled it. %s", header, method, poisoned.StatusCode, classification),
-				Evidence:    fmt.Sprintf("status=%d after %s: %s, then again on an unmodified follow-up GET", poisoned.StatusCode, header, method),
-				Metadata:    map[string]string{checkbase.SeverityKey: severity},
+				CheckID:       checkbase.CheckIDCPDoS,
+				ResourceID:    resource.ID,
+				Title:         "CPDoS via method override (HMO)",
+				Description:   fmt.Sprintf("a GET carrying %s: %s honored by the origin provoked a %d error, and a follow-up plain GET received the same error — the cache keyed on the real GET method/line, unaware the override header changed how the origin handled it. %s", header, method, poisoned.StatusCode, classification),
+				Evidence:      fmt.Sprintf("status=%d after %s: %s, then again on an unmodified follow-up GET", poisoned.StatusCode, header, method),
+				Metadata:      map[string]string{checkbase.SeverityKey: severity},
+				Informational: severity == checkbase.SeverityInfo,
 			}, true
 		}
 	}

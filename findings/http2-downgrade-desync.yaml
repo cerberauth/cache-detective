@@ -1,0 +1,7 @@
+id: "http2-downgrade-desync"
+name: "HTTP/2 Downgrade Desync Precondition"
+description: "The target negotiates HTTP/2 over TLS, which is the shared precondition of HTTP/2 downgrade request smuggling."
+link: "https://www.cerberauth.com/docs/security-testing/vulnerabilities/cwe-435-improper-interaction-between-entities/http2-downgrade-desync/"
+cwe_id: "CWE-444"
+owasp: "A05:2021"
+tags: ["request-smuggling"]

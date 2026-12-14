@@ -2,77 +2,48 @@ package cacheability
 
 import (
 	"context"
+	_ "embed"
 	"fmt"
 	"regexp"
 	"strings"
 
 	"github.com/cerberauth/cache-detective/cache/checkbase"
+	"github.com/cerberauth/cache-detective/findings"
 	"github.com/cerberauth/harnessx"
 	"github.com/cerberauth/harnessx/checkdef"
 )
 
-// cacheabilityTag is applied to every CheckDef in this package.
-const (
-	cacheabilityTag = "cacheability"
-	rfc9111Tag      = "rfc9111"
-)
-
-// Def describes the cacheability-analysis check. It carries no CVSS score:
-// most of its findings (conflicting directives, missing validators) are
+// Def describes the cacheability-analysis check. Most of its observations (conflicting directives, missing validators) are
 // informational, not vulnerabilities in their own right. The one
 // security-relevant misconfiguration it can surface — an authenticated
 // response marked cacheable — is reported by AuthDef/AuthCheck instead, so
 // that finding can carry distinct, real severity metadata.
-var Def = checkbase.CheckDef{
-	ID:          string(checkbase.CheckIDCacheability),
-	Name:        "Cacheability Analysis",
-	Description: "Parses Cache-Control/Expires/Pragma/Vary and RFC 9111 status/method defaults to determine whether a response is cacheable, flagging conflicting directives and missing validators.",
-	Tags:        []string{cacheabilityTag, rfc9111Tag},
-	// DependsOn CPDoSCheck (the tail of the §5 ordering chain — see
-	// security.CPDoSDef), not just Discovery: this check's own baseline
-	// request is a plain, unpoisoned GET, and harnessx runs same-level
-	// checks concurrently. Against a target with a single-slot
-	// (low-cardinality) cache, that plain GET can win the race and
-	// permanently fill the slot with a clean response before a poisoning
-	// check gets a chance to plant its own — masking a real finding.
-	DependsOn: []string{
-		string(checkbase.CheckIDDiscovery),
-		string(checkbase.CheckIDCPDoS),
-	},
-}
+//
+//go:embed cacheability/check.yaml
+var checkYAML []byte
+
+var Def = findings.Catalog.MustParseCheckDefYAML("cacheability", checkYAML)
 
 // AuthDef describes the authenticated-cacheable security check: RFC 9111
 // §3.5 — a shared cache MUST NOT store a response to a request carrying
 // Authorization unless the response itself carries must-revalidate, public,
 // or s-maxage, explicitly opting back in.
-var AuthDef = checkbase.CheckDef{
-	ID:          string(checkbase.CheckIDAuthCacheable),
-	Name:        "Authenticated Response Marked Cacheable",
-	Description: "Flags a response sent with credentials (bearer token or cookies) that a shared cache may store despite carrying none of the RFC 9111 §3.5 opt-in directives (must-revalidate, public, s-maxage) — a common cause of cross-user information disclosure. Severity escalates when the response body/headers carry PII, tokens, or Set-Cookie.",
-	Tags:        []string{cacheabilityTag, "security", rfc9111Tag},
-	CVSSVector:  "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:N/A:N",
-	CVSSScore:   8.1,
-	CWEID:       "CWE-524",
-	OWASP:       "A01:2021-Broken Access Control",
-	DependsOn:   []string{string(checkbase.CheckIDCacheability)},
-}
+//
+//go:embed authenticated_cacheable/check.yaml
+var authYAML []byte
+
+var AuthDef = findings.Catalog.MustParseCheckDefYAML("cacheability", authYAML)
 
 // SessionDef describes the cacheable-session-material security check: the
 // unauthenticated-request counterpart of AuthDef. A response that mints a
 // cookie (a session id, a CSRF cookie) but is cacheable lets a shared cache
 // store the first caller's Set-Cookie and replay it, verbatim, to everyone
 // who follows — handing them that caller's session.
-var SessionDef = checkbase.CheckDef{
-	ID:          string(checkbase.CheckIDSessionCacheable),
-	Name:        "Cacheable Response Sets a Cookie",
-	Description: "Flags a cacheable response that carries Set-Cookie without Cache-Control: private or no-store. A shared cache that stores it replays the first caller's cookie (and any session-bound CSRF token in the body) to every later caller. Severity escalates for session-looking cookie names and for tokens/credentials in the body.",
-	Tags:        []string{cacheabilityTag, "security", rfc9111Tag},
-	CVSSVector:  "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:N/A:N",
-	CVSSScore:   8.6,
-	CWEID:       "CWE-524",
-	OWASP:       "A01:2021-Broken Access Control",
-	DependsOn:   []string{string(checkbase.CheckIDCacheability)},
-}
+//
+//go:embed session_cacheable/check.yaml
+var sessionYAML []byte
+
+var SessionDef = findings.Catalog.MustParseCheckDefYAML("cacheability", sessionYAML)
 
 // Check runs the cacheability analysis against each discovered resource,
 // storing the AnalysisResult as Result.Data for AuthCheck (and future
@@ -135,12 +106,13 @@ func runAuth(_ context.Context, _ harnessx.Target, resource harnessx.Resource, s
 	}
 
 	obs := harnessx.Observation{
-		CheckID:     checkbase.CheckIDAuthCacheable,
-		ResourceID:  resource.ID,
-		Title:       "Authenticated response marked cacheable",
-		Description: description,
-		Evidence:    evidence,
-		Metadata:    map[string]string{checkbase.SeverityKey: severity},
+		CheckID:       checkbase.CheckIDAuthCacheable,
+		ResourceID:    resource.ID,
+		Title:         "Authenticated response marked cacheable",
+		Description:   description,
+		Evidence:      evidence,
+		Metadata:      map[string]string{checkbase.SeverityKey: severity},
+		Informational: severity == checkbase.SeverityInfo,
 	}
 	return harnessx.Result{Observations: []harnessx.Observation{obs}}, nil
 }
@@ -213,12 +185,13 @@ func runSession(_ context.Context, _ harnessx.Target, resource harnessx.Resource
 	}
 
 	return harnessx.Result{Observations: []harnessx.Observation{{
-		CheckID:     checkbase.CheckIDSessionCacheable,
-		ResourceID:  resource.ID,
-		Title:       "Cacheable response sets a cookie",
-		Description: description,
-		Evidence:    evidence,
-		Metadata:    map[string]string{checkbase.SeverityKey: severity},
+		CheckID:       checkbase.CheckIDSessionCacheable,
+		ResourceID:    resource.ID,
+		Title:         "Cacheable response sets a cookie",
+		Description:   description,
+		Evidence:      evidence,
+		Metadata:      map[string]string{checkbase.SeverityKey: severity},
+		Informational: severity == checkbase.SeverityInfo,
 	}}}, nil
 }
 

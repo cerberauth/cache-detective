@@ -1,0 +1,9 @@
+id: "request-smuggling"
+name: "HTTP Request Smuggling"
+description: "A proxy or cache front-end that accepts requests with ambiguous framing (conflicting Content-Length, Content-Length with Transfer-Encoding, obfuscated Transfer-Encoding) lets an attacker desynchronize it from the backend."
+link: "https://www.cerberauth.com/docs/security-testing/vulnerabilities/cwe-435-improper-interaction-between-entities/request-smuggling/"
+cvss_vector: "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:H/VI:H/VA:L/SC:N/SI:N/SA:N"
+cvss_score: 9.2
+cwe_id: "CWE-444"
+owasp: "API8:2023"
+tags: ["request-smuggling"]

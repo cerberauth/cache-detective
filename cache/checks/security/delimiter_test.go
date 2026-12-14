@@ -56,7 +56,7 @@ func TestDelimiterMapper_GatedOffWithoutAggressive(t *testing.T) {
 
 	res, ok := findResult(summary, checkbase.CheckIDDelimiterMapper, "root")
 	require.True(t, ok)
-	assert.False(t, res.Skipped)
+	assert.True(t, res.Skipped)
 	assert.Empty(t, res.Observations)
 }
 

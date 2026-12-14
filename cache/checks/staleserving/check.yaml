@@ -1,0 +1,9 @@
+id: "cache.stale_serving"
+name: "Stale-Serving Behavior (RFC 5861)"
+description: "Confirms that declared stale-while-revalidate/stale-if-error directives are actually honored by the fronting cache, rather than trusting their presence in Cache-Control."
+tags: ["stale-serving", "rfc5861"]
+depends_on: ["cache.discovery", "cache.cacheability"]
+findings: ["stale-directives-not-honored"]
+cost:
+  requests: 3
+  weight: medium

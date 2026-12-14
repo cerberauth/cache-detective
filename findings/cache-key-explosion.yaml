@@ -1,0 +1,8 @@
+id: "cache-key-explosion"
+name: "Unbounded Cache-Key Cardinality"
+description: "Every distinct query-parameter value becomes its own cache entry, so an attacker can fill the cache and force an origin request for each one."
+link: "https://www.cerberauth.com/docs/security-testing/vulnerabilities/cwe-400-uncontrolled-resource-consumption/cache-key-explosion/"
+cvss_vector: "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N"
+cvss_score: 6.9
+cwe_id: "CWE-400"
+tags: ["denial-of-service", "caching"]

@@ -1,0 +1,10 @@
+id: "cache.cpdos"
+name: "Cache-Poisoned Denial of Service (CPDoS)"
+description: "Provokes an origin error via an oversized header block, an HTTP meta-character in an existing query value, or a method-override header, then checks whether a follow-up plain request is served the same error back — the three variants (HHO/HMC/HMO) from the original 2019 CPDoS disclosure (see cdn.Registry's cpdos-2019 Quirk)."
+tags: ["security", "cache-poisoning", "cpdos", "denial-of-service"]
+depends_on: ["cache.discovery", "cache.response_splitting"]
+findings: ["cache-poisoned-denial-of-service"]
+cost:
+  requests: 6
+  weight: medium
+intrusive: true

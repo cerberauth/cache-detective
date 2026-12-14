@@ -1,0 +1,7 @@
+id: "client-side-desync"
+name: "Client-Side Desync (CSD) Precondition"
+description: "A kept-alive redirect response sends more bytes on the wire than its declared Content-Length."
+link: "https://www.cerberauth.com/docs/security-testing/vulnerabilities/cwe-435-improper-interaction-between-entities/client-side-desync/"
+cwe_id: "CWE-444"
+owasp: "A05:2021"
+tags: ["request-smuggling"]

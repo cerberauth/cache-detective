@@ -19,39 +19,28 @@ package smuggling
 
 import (
 	"context"
+	_ "embed"
 	"time"
 
 	"github.com/cerberauth/harnessx"
 	"github.com/cerberauth/harnessx/checkdef"
 
 	"github.com/cerberauth/cache-detective/cache/checkbase"
+	"github.com/cerberauth/cache-detective/findings"
 )
 
 const (
-	securityTag  = "security"
-	smugglingTag = "request-smuggling"
-
-	cvssSmuggling  = "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:C/C:N/I:H/A:H"
-	cweSmuggling   = "CWE-444"
-	owaspMisconfig = "A05:2021-Security Misconfiguration"
-
 	// schemeHTTPS is shared across the package's TLS-vs-plaintext
 	// branching (dialRaw, the H2-downgrade precondition's own ALPN dial).
 	schemeHTTPS = "https"
 )
 
 // Def describes the request-smuggling/desync check.
-var Def = checkbase.CheckDef{
-	ID:          string(checkbase.CheckIDSmuggling),
-	Name:        "Request Smuggling / Desync",
-	Description: "Opt-in, higher-blast-radius module: CL.TE/TE.CL/TE.TE differential timing probes over a fresh raw connection (a confirmed delay against a measured baseline means a conforming party stopped reading where another kept going — likely request smuggling, not a destructive confirmation of it), plus HTTP/2-downgrade and client-side-desync precondition advisories. Requires --aggressive and --enable-smuggling together.",
-	Tags:        []string{securityTag, smugglingTag},
-	DependsOn:   []string{string(checkbase.CheckIDDiscovery)},
-	CVSSVector:  cvssSmuggling,
-	CVSSScore:   8.6,
-	CWEID:       cweSmuggling,
-	OWASP:       owaspMisconfig,
-}
+//
+//go:embed check.yaml
+var checkYAML []byte
+
+var Def = findings.Catalog.MustParseCheckDefYAML("smuggling", checkYAML)
 
 // Check is the registered harnessx.Check for Def.
 var Check = checkdef.NewResourceCheck(Def, run)
@@ -78,7 +67,7 @@ func smugglingGate(target harnessx.Target) bool {
 
 func run(ctx context.Context, target harnessx.Target, resource harnessx.Resource, _ harnessx.ResultStore) (harnessx.Result, error) {
 	if !smugglingGate(target) {
-		return harnessx.Result{}, nil
+		return harnessx.Result{Skipped: true, SkipReason: "requires --aggressive and --enable-smuggling"}, nil
 	}
 	pctx := target.Data.(*checkbase.ProbeCtx)
 	budget := pctx.MaxAggressiveRequests

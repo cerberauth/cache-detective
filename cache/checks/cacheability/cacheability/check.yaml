@@ -1,0 +1,9 @@
+id: "cache.cacheability"
+name: "Cacheability Analysis"
+description: "Parses Cache-Control/Expires/Pragma/Vary and RFC 9111 status/method defaults to determine whether a response is cacheable, flagging conflicting directives and missing validators."
+tags: ["cacheability", "rfc9111"]
+depends_on: ["cache.discovery", "cache.cpdos"]
+findings: ["cache-control-misconfiguration"]
+cost:
+  requests: 1
+  weight: light

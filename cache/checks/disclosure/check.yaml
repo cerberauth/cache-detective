@@ -1,0 +1,9 @@
+id: "cache.info_disclosure"
+name: "Cache-Based Information Disclosure Sweep"
+description: "Broad, non-aggressive pass across every crawled resource: flags a response that's actually been observed as a live cache HIT while carrying Set-Cookie/CSRF/session markers, and flags a PII/token-bearing JSON response missing OWASP WSTG-ATHN-06's no-store/no-cache guidance regardless of authentication state. Pure analysis of the cacheability and live-state checks' own results — issues no extra requests."
+tags: ["security", "information-disclosure"]
+depends_on: ["cache.cacheability", "cache.live_state"]
+findings: ["sensitive-response-missing-no-store", "session-content-served-from-cache"]
+cost:
+  requests: 0
+  weight: light

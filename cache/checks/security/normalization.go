@@ -2,6 +2,7 @@ package security
 
 import (
 	"context"
+	_ "embed"
 	"fmt"
 	"net/url"
 	"strings"
@@ -11,23 +12,15 @@ import (
 
 	"github.com/cerberauth/cache-detective/cache/cdn"
 	"github.com/cerberauth/cache-detective/cache/checkbase"
+	"github.com/cerberauth/cache-detective/findings"
 )
 
 // --- Static-directory / nested-encoding cache deception (§5) ---------------
 
-var NormalizationDeceptionDef = checkbase.CheckDef{
-	ID:          string(checkbase.CheckIDNormalizationDeception),
-	Name:        "Static-Directory Path-Traversal Cache Deception",
-	Description: "Requests the resource through a traversal path that starts under a static directory (/static/x/../../account, and its percent-encoded and double-encoded forms) and checks whether the origin still serves the resource and the response then gets cached. A cache that applies its \"static directory\" rule to the raw path — or decodes it fewer times than the origin — stores the origin's dynamic response under a URL anyone can request (Doyhenard, \"Gotta cache 'em all\", Black Hat USA 2024).",
-	Tags:        []string{securityTag, cacheDeceptionTag, cacheKeyTag},
-	// Same ordering rationale as EntanglementDef: joins at the tail of the §5
-	// chain, alongside varykey and delimiter-mapper.
-	DependsOn:  []string{string(checkbase.CheckIDDiscovery), string(checkbase.CheckIDCPDoS)},
-	CVSSVector: cvssDeception,
-	CVSSScore:  8.1,
-	CWEID:      cweCacheDeception,
-	OWASP:      owaspAccessControl,
-}
+//go:embed normalization_deception/check.yaml
+var normalizationDeceptionYAML []byte
+
+var NormalizationDeceptionDef = findings.Catalog.MustParseCheckDefYAML("security", normalizationDeceptionYAML)
 
 var NormalizationDeceptionCheck = checkdef.NewResourceCheck(NormalizationDeceptionDef, runNormalizationDeception)
 
@@ -72,7 +65,7 @@ var traversalVariants = []traversalVariant{
 
 func runNormalizationDeception(ctx context.Context, target harnessx.Target, resource harnessx.Resource, _ harnessx.ResultStore) (harnessx.Result, error) {
 	if !aggressiveGate(target) {
-		return harnessx.Result{}, nil
+		return gatedOff(), nil
 	}
 	pctx := target.Data.(*checkbase.ProbeCtx)
 	budget := pctx.MaxAggressiveRequests
@@ -143,12 +136,13 @@ func runNormalizationDeception(ctx context.Context, target harnessx.Target, reso
 				}
 			}
 			obs = append(obs, harnessx.Observation{
-				CheckID:     checkbase.CheckIDNormalizationDeception,
-				ResourceID:  resource.ID,
-				Title:       v.title,
-				Description: fmt.Sprintf("requesting the resource through %q returned the canonical response: %s; %s", prefix, v.detail, cacheNote),
-				Evidence:    "probed: " + detourURL,
-				Metadata:    map[string]string{checkbase.SeverityKey: severity},
+				CheckID:       checkbase.CheckIDNormalizationDeception,
+				ResourceID:    resource.ID,
+				Title:         v.title,
+				Description:   fmt.Sprintf("requesting the resource through %q returned the canonical response: %s; %s", prefix, v.detail, cacheNote),
+				Evidence:      "probed: " + detourURL,
+				Metadata:      map[string]string{checkbase.SeverityKey: severity},
+				Informational: severity == checkbase.SeverityInfo,
 			})
 		}
 	}

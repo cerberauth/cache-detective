@@ -1,0 +1,9 @@
+id: "web-cache-deception"
+name: "Web Cache Deception"
+description: "A dynamic, possibly authenticated page is served and cached under a URL that looks like a static asset, so anyone can request the cached copy."
+link: "https://www.cerberauth.com/docs/security-testing/vulnerabilities/cwe-200-exposure-of-sensitive-information/web-cache-deception/"
+cvss_vector: "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N"
+cvss_score: 8.7
+cwe_id: "CWE-524"
+owasp: "API1:2023"
+tags: ["cache-deception", "caching"]

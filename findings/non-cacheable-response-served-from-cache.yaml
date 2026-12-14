@@ -1,0 +1,6 @@
+id: "non-cacheable-response-served-from-cache"
+name: "Non-Cacheable Response Served From Cache"
+description: "A response that is not supposed to be cacheable is served from a cache, usually because the CDN configuration drifted from the origin headers."
+link: "https://www.cerberauth.com/docs/security-testing/vulnerabilities/cwe-200-exposure-of-sensitive-information/non-cacheable-response-served-from-cache/"
+cwe_id: "CWE-524"
+tags: ["caching"]

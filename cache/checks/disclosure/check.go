@@ -21,6 +21,7 @@ package disclosure
 import (
 	"bytes"
 	"context"
+	_ "embed"
 	"fmt"
 	"strings"
 
@@ -30,28 +31,20 @@ import (
 	"github.com/cerberauth/cache-detective/cache/checkbase"
 	"github.com/cerberauth/cache-detective/cache/checks/cacheability"
 	"github.com/cerberauth/cache-detective/cache/checks/livestate"
+	"github.com/cerberauth/cache-detective/findings"
 )
 
 const (
 	disclosureTag = "security"
 	wstgRef       = "OWASP WSTG-ATHN-06"
-
-	cweCacheDisclosure = "CWE-524"
-	owaspAccessControl = "A01:2021-Broken Access Control"
 )
 
 // Def describes the cache-based information disclosure sweep.
-var Def = checkbase.CheckDef{
-	ID:          string(checkbase.CheckIDInfoDisclosure),
-	Name:        "Cache-Based Information Disclosure Sweep",
-	Description: "Broad, non-aggressive pass across every crawled resource: flags a response that's actually been observed as a live cache HIT while carrying Set-Cookie/CSRF/session markers, and flags a PII/token-bearing JSON response missing OWASP WSTG-ATHN-06's no-store/no-cache guidance regardless of authentication state. Pure analysis of the cacheability and live-state checks' own results — issues no extra requests.",
-	Tags:        []string{disclosureTag, "information-disclosure"},
-	CVSSVector:  "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:N/A:N",
-	CVSSScore:   8.6,
-	CWEID:       cweCacheDisclosure,
-	OWASP:       owaspAccessControl,
-	DependsOn:   []string{string(checkbase.CheckIDCacheability), string(checkbase.CheckIDLiveState)},
-}
+//
+//go:embed check.yaml
+var checkYAML []byte
+
+var Def = findings.Catalog.MustParseCheckDefYAML("disclosure", checkYAML)
 
 // Check runs the disclosure sweep against each discovered resource.
 var Check = checkdef.NewResourceCheck(Def, run)
@@ -106,6 +99,7 @@ func checkLiveSessionDisclosure(store harnessx.ResultStore, resource harnessx.Re
 
 	return harnessx.Observation{
 		CheckID:    checkbase.CheckIDInfoDisclosure,
+		FindingID:  "session-content-served-from-cache",
 		ResourceID: resource.ID,
 		Title:      "Shared cache is serving session-specific content",
 		Description: fmt.Sprintf(
@@ -149,6 +143,7 @@ func checkSensitiveJSONMissingNoStore(resource harnessx.Resource, analysis cache
 
 	return harnessx.Observation{
 		CheckID:     checkbase.CheckIDInfoDisclosure,
+		FindingID:   "sensitive-response-missing-no-store",
 		ResourceID:  resource.ID,
 		Title:       "Sensitive JSON response missing no-store/no-cache",
 		Description: fmt.Sprintf("the JSON response carries %s but its Cache-Control is missing %s — per %s, a response carrying PII or token material needs both directives regardless of whether the request was authenticated%s", joinReasons(reasons), missing, wstgRef, defenseInDepth),

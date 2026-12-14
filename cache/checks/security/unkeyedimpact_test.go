@@ -56,7 +56,7 @@ func TestUnkeyedImpact_GatedOffWithoutAggressive(t *testing.T) {
 	defer srv.Close()
 
 	res := runChain(t, (&checkbase.ProbeCtx{Probe: probe.New()}).WithDefaults(), srv.URL, "/", checkbase.CheckIDUnkeyedImpact, security.UnkeyedImpactCheck)
-	assert.False(t, res.Skipped)
+	assert.True(t, res.Skipped)
 	assert.Empty(t, res.Observations)
 }
 

@@ -2,6 +2,7 @@ package security
 
 import (
 	"context"
+	_ "embed"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/cerberauth/cache-detective/cache/cdn"
 	"github.com/cerberauth/cache-detective/cache/checkbase"
+	"github.com/cerberauth/cache-detective/findings"
 )
 
 // --- URL-parser discrepancy poisoning (§5) ----------------------------------
@@ -24,28 +26,17 @@ import (
 // header, the same precondition UnkeyedHeaderCheck/UnkeyedImpactCheck
 // exploit — so this check also demonstrates impact against dynamic/API
 // origins with no exploitable static handler at all.
-var URLParserDiscrepancyDef = checkbase.CheckDef{
-	ID:          string(checkbase.CheckIDURLParserDiscrepancy),
-	Name:        "URL-Parser Discrepancy Poisoning",
-	Description: "Tests cache-vs-origin path-parsing mismatches that let an attacker store a chosen response under an arbitrary cache key: a plain dot-segment key-normalization mismatch, its encoded-backslash (IIS-style) spelling, and — reusing DelimiterMapperCheck's confirmed per-origin quirks — an origin-only-delimiter composite and a cache-only-delimiter composite, each combined with dot-segment collapsing. The attacker-controlled \"what\" is a marker reflected via the unkeyed X-Forwarded-Host header; probed against a random, never-used victim path so no real entry is ever overwritten — the same technique reaches any cache key, including a high-value static one such as /main.js.",
-	Tags:        []string{securityTag, cachePoisoningTag, cacheKeyTag},
-	// DependsOn DelimiterMapperCheck specifically, not just CPDoSCheck (the
-	// rest of this tail-of-chain group's dependency, e.g. KeyCollisionDef):
-	// the delimiter composites below read cdn.DiscoveredQuirks, populated
-	// by DelimiterMapperCheck for this origin, and harnessx only guarantees
-	// that data is ready if this check is scheduled strictly after it.
-	DependsOn:  []string{string(checkbase.CheckIDDiscovery), string(checkbase.CheckIDDelimiterMapper)},
-	CVSSVector: cvssPoisoning,
-	CVSSScore:  9.3,
-	CWEID:      cweUnkeyedInput,
-	OWASP:      owaspMisconfig,
-}
+//
+//go:embed url_parser_discrepancy/check.yaml
+var uRLParserDiscrepancyYAML []byte
+
+var URLParserDiscrepancyDef = findings.Catalog.MustParseCheckDefYAML("security", uRLParserDiscrepancyYAML)
 
 var URLParserDiscrepancyCheck = checkdef.NewResourceCheck(URLParserDiscrepancyDef, runURLParserDiscrepancy)
 
 func runURLParserDiscrepancy(ctx context.Context, target harnessx.Target, resource harnessx.Resource, _ harnessx.ResultStore) (harnessx.Result, error) {
 	if !aggressiveGate(target) {
-		return harnessx.Result{}, nil
+		return gatedOff(), nil
 	}
 	pctx := target.Data.(*checkbase.ProbeCtx)
 	budget := pctx.MaxAggressiveRequests

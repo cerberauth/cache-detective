@@ -58,7 +58,7 @@ func TestKeyCollision_GatedOffWithoutAggressive(t *testing.T) {
 	pctx := aggressiveCtx(10)
 	pctx.Aggressive = false
 	res := runChain(t, pctx, srv.URL, "/account", checkbase.CheckIDKeyCollision, security.KeyCollisionCheck)
-	assert.False(t, res.Skipped)
+	assert.True(t, res.Skipped)
 	assert.Empty(t, res.Observations)
 }
 

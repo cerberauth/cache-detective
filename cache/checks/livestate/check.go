@@ -2,6 +2,7 @@ package livestate
 
 import (
 	"context"
+	_ "embed"
 	"fmt"
 	"time"
 
@@ -10,16 +11,15 @@ import (
 
 	"github.com/cerberauth/cache-detective/cache/checkbase"
 	"github.com/cerberauth/cache-detective/cache/checks/cacheability"
+	"github.com/cerberauth/cache-detective/findings"
 )
 
 // Def describes the live cache-state detection check.
-var Def = checkbase.CheckDef{
-	ID:          string(checkbase.CheckIDLiveState),
-	Name:        "Live Cache State Detection",
-	Description: "Issues N probe requests per resource and classifies each response's live cache state (HIT/MISS/STALE/EXPIRED/BYPASS) from known CDN headers, falling back to a timing/Age heuristic when no explicit header is present.",
-	Tags:        []string{"live-state", "cdn"},
-	DependsOn:   []string{string(checkbase.CheckIDDiscovery), string(checkbase.CheckIDCacheability)},
-}
+//
+//go:embed check.yaml
+var checkYAML []byte
+
+var Def = findings.Catalog.MustParseCheckDefYAML("livestate", checkYAML)
 
 // Check runs the live cache-state probe against each discovered resource.
 var Check = checkdef.NewResourceCheck(Def, run)
@@ -56,9 +56,10 @@ func run(ctx context.Context, target harnessx.Target, resource harnessx.Resource
 	var obs []harnessx.Observation
 	if analysis.TimingHeuristic {
 		obs = append(obs, harnessx.Observation{
-			Title:       "No explicit cache-status header",
-			Description: fmt.Sprintf("no known CDN cache-status header was present; live state was inferred from timing/Age as %s (best-effort)", analysis.InferredState.State),
-			Metadata:    map[string]string{checkbase.SeverityKey: checkbase.SeverityInfo},
+			Title:         "No explicit cache-status header",
+			Description:   fmt.Sprintf("no known CDN cache-status header was present; live state was inferred from timing/Age as %s (best-effort)", analysis.InferredState.State),
+			Metadata:      map[string]string{checkbase.SeverityKey: checkbase.SeverityInfo},
+			Informational: true,
 		})
 	}
 

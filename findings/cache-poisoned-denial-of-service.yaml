@@ -1,0 +1,8 @@
+id: "cache-poisoned-denial-of-service"
+name: "Cache-Poisoned Denial of Service (CPDoS)"
+description: "A request that makes the origin fail is stored by the cache, which then replays the error to ordinary visitors."
+link: "https://www.cerberauth.com/docs/security-testing/vulnerabilities/cwe-435-improper-interaction-between-entities/cache-poisoned-denial-of-service/"
+cvss_vector: "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+cvss_score: 8.7
+cwe_id: "CWE-444"
+tags: ["denial-of-service", "cache-poisoning", "caching"]

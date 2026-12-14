@@ -54,6 +54,8 @@ cache-detective scan --url https://example.com/ --crawl --path-prefix /blog --ma
 | `--stale-window-max-wait` | `30s` | Maximum time to wait for a resource to enter its declared stale-while-revalidate window before giving up on actively confirming it |
 | `--max-concurrency` | number of CPUs | Maximum concurrent checks |
 | `--max-resource-concurrency` | number of CPUs | Maximum concurrent resources per check |
+| `--short-circuit` | `off` | Skip checks whose findings are already found on the resource: `off`, `shadow` (run every check and record which would have been skipped) or `on`. Aggressive checks are always skipped when a passive check already found their findings |
+| `--budget` | `0` | Maximum number of requests the scan may send, checks finding the most per request first (`0` means unlimited) |
 
 ```sh
 cache-detective scan --url https://example.com/account \

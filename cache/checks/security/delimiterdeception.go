@@ -2,6 +2,7 @@ package security
 
 import (
 	"context"
+	_ "embed"
 	"fmt"
 	"net/url"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/cerberauth/cache-detective/cache/cdn"
 	"github.com/cerberauth/cache-detective/cache/checkbase"
 	"github.com/cerberauth/cache-detective/cache/checks/cacheability"
+	"github.com/cerberauth/cache-detective/findings"
 )
 
 // --- Delimiter-based cache deception (§5) ----------------------------------
@@ -21,25 +23,11 @@ import (
 // already *confirmed* the target's origin treats as a path delimiter
 // (cdn.DiscoveredQuirks) — so every probe here targets a discrepancy known
 // to exist on this specific target, rather than a guess.
-var DelimiterDeceptionDef = checkbase.CheckDef{
-	ID:          string(checkbase.CheckIDDelimiterDeception),
-	Name:        "Delimiter-Based Cache Deception",
-	Description: "For each origin-only path delimiter the delimiter mapper confirmed for this target, probes <dynamic-path><delimiter><static-looking-suffix> in both the delimiter's encoded and unencoded forms, and checks whether the cache stores the resulting (potentially private) response under that URL (Doyhenard 2024; PortSwigger Academy web-cache-deception labs).",
-	Tags:        []string{securityTag, cacheDeceptionTag},
-	// DependsOn both DelimiterMapperCheck (whose cdn.DiscoveredQuirks
-	// record this check reads — it needs to have already run for this
-	// origin) and CacheDeceptionCheck (the tail of the §5 ordering chain at
-	// the time DelimiterMapperDef was written): this check's own baseline
-	// request targets the resource's canonical URL, and harnessx runs
-	// same-level checks concurrently, so it needs the same serialization
-	// against the resource's canonical entry the rest of the chain uses —
-	// see CacheDeceptionDef's own DependsOn comment.
-	DependsOn:  []string{string(checkbase.CheckIDDiscovery), string(checkbase.CheckIDDelimiterMapper), string(checkbase.CheckIDCacheDeception)},
-	CVSSVector: cvssDeception,
-	CVSSScore:  8.1,
-	CWEID:      cweCacheDeception,
-	OWASP:      owaspAccessControl,
-}
+//
+//go:embed delimiter_deception/check.yaml
+var delimiterDeceptionYAML []byte
+
+var DelimiterDeceptionDef = findings.Catalog.MustParseCheckDefYAML("security", delimiterDeceptionYAML)
 
 var DelimiterDeceptionCheck = checkdef.NewResourceCheck(DelimiterDeceptionDef, runDelimiterDeception)
 
@@ -53,7 +41,7 @@ var delimiterDeceptionSuffixes = []string{".css", ".js", ".png"}
 
 func runDelimiterDeception(ctx context.Context, target harnessx.Target, resource harnessx.Resource, _ harnessx.ResultStore) (harnessx.Result, error) {
 	if !aggressiveGate(target) {
-		return harnessx.Result{}, nil
+		return gatedOff(), nil
 	}
 	pctx := target.Data.(*checkbase.ProbeCtx)
 
@@ -120,12 +108,13 @@ func runDelimiterDeception(ctx context.Context, target harnessx.Target, resource
 
 				found[delim] = true
 				obs = append(obs, harnessx.Observation{
-					CheckID:     checkbase.CheckIDDelimiterDeception,
-					ResourceID:  resource.ID,
-					Title:       "Cache deception via confirmed origin delimiter",
-					Description: fmt.Sprintf("the delimiter mapper confirmed %q as an origin-only path delimiter on this target; appending it plus the static-looking suffix %q (form %q) still served the original response, and that response looks cacheable — %s, not a generic page anyone could already reach", delim, suffix, form, sensitivity),
-					Evidence:    "probed: " + deceptiveURL,
-					Metadata:    map[string]string{checkbase.SeverityKey: severity},
+					CheckID:       checkbase.CheckIDDelimiterDeception,
+					ResourceID:    resource.ID,
+					Title:         "Cache deception via confirmed origin delimiter",
+					Description:   fmt.Sprintf("the delimiter mapper confirmed %q as an origin-only path delimiter on this target; appending it plus the static-looking suffix %q (form %q) still served the original response, and that response looks cacheable — %s, not a generic page anyone could already reach", delim, suffix, form, sensitivity),
+					Evidence:      "probed: " + deceptiveURL,
+					Metadata:      map[string]string{checkbase.SeverityKey: severity},
+					Informational: severity == checkbase.SeverityInfo,
 				})
 			}
 		}

@@ -1,0 +1,9 @@
+id: "cache.session_cacheable"
+name: "Cacheable Response Sets a Cookie"
+description: "Flags a cacheable response that carries Set-Cookie without Cache-Control: private or no-store. A shared cache that stores it replays the first caller's cookie (and any session-bound CSRF token in the body) to every later caller. Severity escalates for session-looking cookie names and for tokens/credentials in the body."
+tags: ["cacheability", "security", "rfc9111"]
+depends_on: ["cache.cacheability"]
+findings: ["cacheable-response-sets-cookie"]
+cost:
+  requests: 0
+  weight: light

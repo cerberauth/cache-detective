@@ -1,0 +1,9 @@
+id: "cacheable-response-sets-cookie"
+name: "Cacheable Response Sets a Cookie"
+description: "A response that sets a cookie can be stored by a shared cache, which then replays the first visitor’s Set-Cookie to everyone after."
+link: "https://www.cerberauth.com/docs/security-testing/vulnerabilities/cwe-200-exposure-of-sensitive-information/cacheable-response-sets-cookie/"
+cvss_vector: "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N"
+cvss_score: 8.7
+cwe_id: "CWE-524"
+owasp: "A01:2021"
+tags: ["caching", "cookies"]

@@ -1,0 +1,10 @@
+id: "cache.delimiter_deception"
+name: "Delimiter-Based Cache Deception"
+description: "For each origin-only path delimiter the delimiter mapper confirmed for this target, probes <dynamic-path><delimiter><static-looking-suffix> in both the delimiter's encoded and unencoded forms, and checks whether the cache stores the resulting (potentially private) response under that URL (Doyhenard 2024; PortSwigger Academy web-cache-deception labs)."
+tags: ["security", "cache-deception"]
+depends_on: ["cache.discovery", "cache.delimiter_mapper", "cache.cache_deception"]
+findings: ["web-cache-deception"]
+cost:
+  requests: 10
+  weight: medium
+intrusive: true

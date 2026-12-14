@@ -1,0 +1,9 @@
+id: "cache-key-path-collision"
+name: "Cache-Key Path Collision via Path Traversal"
+description: "The cache normalizes ../ before computing its key while the origin routes the raw path, so one request can overwrite the cache entry of any other path."
+link: "https://www.cerberauth.com/docs/security-testing/vulnerabilities/cwe-435-improper-interaction-between-entities/cache-key-path-collision/"
+cvss_vector: "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N"
+cvss_score: 9.3
+cwe_id: "CWE-436"
+owasp: "A05:2021"
+tags: ["cache-poisoning", "caching"]

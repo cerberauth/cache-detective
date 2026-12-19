@@ -172,6 +172,7 @@ cache-detective [command] [flags]
 Commands:
   scan      Analyze cacheability and live cache behavior for one or more URLs
   diff      Compare two JSON scans to detect cache-config drift
+  catalog   Browse the checks and findings offline
 ```
 
 The resource list for `scan` is resolved from exactly one of `--url`, `--list`, `--sitemap`, or `--har`; add `--crawl` to treat `--url` as the start page of a same-origin crawl.
@@ -292,6 +293,17 @@ cache-detective diff before.json after.json
 ```
 
 Exits `1` when any finding was added or changed severity.
+
+### catalog
+
+Browse the checks `scan` runs and the findings they report (severity, CVSS 4.0 vector, CWE, CAPEC, OWASP, implications, dependencies) without network access. On a terminal it opens an interactive browser (`tab` switches tabs, `/` filters, `1`-`9` follow links, `b` goes back).
+
+```sh
+cache-detective catalog
+cache-detective catalog findings --severity critical
+cache-detective catalog checks --cwe CWE-444 --json
+cache-detective catalog show web-cache-deception
+```
 
 ---
 

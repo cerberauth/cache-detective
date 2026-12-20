@@ -2,6 +2,7 @@ package security
 
 import (
 	"context"
+	_ "embed"
 	"fmt"
 	"net/url"
 
@@ -9,24 +10,15 @@ import (
 	"github.com/cerberauth/harnessx/checkdef"
 
 	"github.com/cerberauth/cache-detective/cache/checkbase"
+	"github.com/cerberauth/cache-detective/findings"
 )
 
 // --- Cache-key path collision (§5) -----------------------------------------
 
-var KeyCollisionDef = checkbase.CheckDef{
-	ID:          string(checkbase.CheckIDKeyCollision),
-	Name:        "Cache-Key Path Collision",
-	Description: "Detects a cache that normalizes \"../\" segments before computing its cache key while the origin routes the raw path: a request for /static/x/../../victim is served by the origin as static content, but stored under the key /victim — so one request can overwrite any other path's cache entry (\"cache what/where\", Doyhenard, \"Gotta cache 'em all\", Black Hat USA 2024). Probed against a random, never-used path so no real entry is ever overwritten.",
-	Tags:        []string{securityTag, cachePoisoningTag, cacheKeyTag},
-	// Same ordering rationale as EntanglementDef. Probing a random path also
-	// means this check can't be disturbed by (or disturb) the other checks'
-	// traffic to the resource itself.
-	DependsOn:  []string{string(checkbase.CheckIDDiscovery), string(checkbase.CheckIDCPDoS)},
-	CVSSVector: cvssPoisoning,
-	CVSSScore:  9.3,
-	CWEID:      "CWE-436",
-	OWASP:      owaspMisconfig,
-}
+//go:embed key_collision/check.yaml
+var keyCollisionYAML []byte
+
+var KeyCollisionDef = findings.Catalog.MustParseCheckDefYAML("security", keyCollisionYAML)
 
 var KeyCollisionCheck = checkdef.NewResourceCheck(KeyCollisionDef, runKeyCollision)
 
@@ -43,7 +35,7 @@ var collisionVariants = []struct {
 
 func runKeyCollision(ctx context.Context, target harnessx.Target, resource harnessx.Resource, _ harnessx.ResultStore) (harnessx.Result, error) {
 	if !aggressiveGate(target) {
-		return harnessx.Result{}, nil
+		return gatedOff(), nil
 	}
 	pctx := target.Data.(*checkbase.ProbeCtx)
 	budget := pctx.MaxAggressiveRequests

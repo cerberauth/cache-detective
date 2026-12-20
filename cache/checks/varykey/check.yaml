@@ -1,0 +1,9 @@
+id: "cache.vary_key"
+name: "Cache Key & Vary Analysis"
+description: "Probes what varies the cache key: declared Vary headers, and whether Accept-Encoding/Accept-Language/User-Agent/Cookie/a custom header are actually keyed."
+tags: ["vary", "cache-key"]
+depends_on: ["cache.discovery", "cache.cpdos"]
+findings: ["authenticated-response-served-to-unauthenticated-request", "undeclared-cache-key-input"]
+cost:
+  requests: 8
+  weight: medium

@@ -1,0 +1,9 @@
+id: "cache.authenticated_cacheable"
+name: "Authenticated Response Marked Cacheable"
+description: "Flags a response sent with credentials (bearer token or cookies) that a shared cache may store despite carrying none of the RFC 9111 §3.5 opt-in directives (must-revalidate, public, s-maxage) — a common cause of cross-user information disclosure. Severity escalates when the response body/headers carry PII, tokens, or Set-Cookie."
+tags: ["cacheability", "security", "rfc9111"]
+depends_on: ["cache.cacheability"]
+findings: ["authenticated-response-cacheable"]
+cost:
+  requests: 0
+  weight: light

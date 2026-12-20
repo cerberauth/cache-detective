@@ -1,0 +1,8 @@
+id: "cache.fingerprint"
+name: "CDN/Proxy Fingerprinting"
+description: "Identifies the fronting CDN/reverse-proxy via CNAME chain resolution and Server/Via header matching, and flags multi-tier caching (edge + shield/regional layer) evidence."
+tags: ["fingerprint", "cdn"]
+depends_on: ["cache.discovery", "cache.live_state"]
+cost:
+  requests: 1
+  weight: light

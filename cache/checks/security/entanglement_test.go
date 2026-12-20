@@ -113,7 +113,7 @@ func TestEntanglement_GatedOffWithoutAggressive(t *testing.T) {
 
 	pctx := (&checkbase.ProbeCtx{Probe: probe.New()}).WithDefaults()
 	res := runChain(t, pctx, srv.URL, "/search?q=cats", checkbase.CheckIDEntanglement, security.EntanglementCheck)
-	assert.False(t, res.Skipped)
+	assert.True(t, res.Skipped)
 	assert.Empty(t, res.Observations)
 }
 

@@ -1,0 +1,10 @@
+id: "cache.url_parser_discrepancy"
+name: "URL-Parser Discrepancy Poisoning"
+description: "Tests cache-vs-origin path-parsing mismatches that let an attacker store a chosen response under an arbitrary cache key: a plain dot-segment key-normalization mismatch, its encoded-backslash (IIS-style) spelling, and — reusing DelimiterMapperCheck's confirmed per-origin quirks — an origin-only-delimiter composite and a cache-only-delimiter composite, each combined with dot-segment collapsing. The attacker-controlled \"what\" is a marker reflected via the unkeyed X-Forwarded-Host header; probed against a random, never-used victim path so no real entry is ever overwritten — the same technique reaches any cache key, including a high-value static one such as /main.js."
+tags: ["security", "cache-poisoning", "cache-key"]
+depends_on: ["cache.discovery", "cache.delimiter_mapper"]
+findings: ["url-parser-discrepancy-poisoning"]
+cost:
+  requests: 10
+  weight: medium
+intrusive: true

@@ -49,6 +49,7 @@ func probeHTTP2Downgrade(resource harnessx.Resource) (harnessx.Observation, bool
 
 	return harnessx.Observation{
 		CheckID:     checkbase.CheckIDSmuggling,
+		FindingID:   "http2-downgrade-desync",
 		ResourceID:  resource.ID,
 		Title:       "HTTP/2-downgrade desync precondition",
 		Description: "the target negotiates HTTP/2 over TLS. If a fronting server terminates H2 here and re-encodes to HTTP/1.1 toward its origin (common for CDNs/load balancers), it is a candidate for H2-downgrade request smuggling — a pseudo-header or header-injection payload that survives the H2-to-H1 translation into a second, attacker-controlled request line. Confirming this needs a raw HTTP/2 frame-level client this scanner doesn't carry; treat this as a lead for manual testing, not a confirmed finding",

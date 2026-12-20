@@ -1,0 +1,10 @@
+id: "cache.smuggling_desync"
+name: "Request Smuggling / Desync"
+description: "Opt-in, higher-blast-radius module: CL.TE/TE.CL/TE.TE differential timing probes over a fresh raw connection (a confirmed delay against a measured baseline means a conforming party stopped reading where another kept going — likely request smuggling, not a destructive confirmation of it), plus HTTP/2-downgrade and client-side-desync precondition advisories. Requires --aggressive and --enable-smuggling together."
+tags: ["security", "request-smuggling"]
+depends_on: ["cache.discovery"]
+findings: ["http2-downgrade-desync", "client-side-desync", "request-smuggling"]
+cost:
+  requests: 6
+  weight: heavy
+intrusive: true

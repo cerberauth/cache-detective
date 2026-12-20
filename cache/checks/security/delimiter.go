@@ -3,6 +3,7 @@ package security
 import (
 	"context"
 	"crypto/rand"
+	_ "embed"
 	"encoding/hex"
 	"fmt"
 	"net/http"
@@ -14,31 +15,15 @@ import (
 
 	"github.com/cerberauth/cache-detective/cache/cdn"
 	"github.com/cerberauth/cache-detective/cache/checkbase"
+	"github.com/cerberauth/cache-detective/findings"
 )
 
 // --- Delimiter & path-normalization discrepancy mapping (§5) ----------------
 
-var DelimiterMapperDef = checkbase.CheckDef{
-	ID:   string(checkbase.CheckIDDelimiterMapper),
-	Name: "Delimiter & Normalization Discrepancy Mapper",
-	Description: "Maps characters the origin treats as a path delimiter (truncating its route there) but a fronting cache keys on verbatim, characters the cache truncates its key at but the origin routes on in full, plus whether the origin collapses encoded/plain dot-segment traversal and whether the cache normalizes that traversal before or after applying its cache rules — the foundation discrepancy behind both cache-key poisoning and cache deception (Doyhenard, \"Gotta cache 'em all\", Black Hat USA 2024). " +
-		"Per-origin results are recorded in the CDN quirk store (cdn.DiscoveredQuirks) for reuse.",
-	Tags: []string{securityTag, cacheDeceptionTag, cacheKeyTag},
-	// DependsOn CPDoSCheck, the tail of the §5 poison chain (see CPDoSDef):
-	// this check issues a plain baseline GET against the resource's canonical
-	// URL (R0) plus suffixed/delimited variants, and harnessx runs same-level
-	// checks concurrently. Serializing it after the poison chain keeps those
-	// requests from landing between another §5 check's poison/confirm pair and
-	// masking its finding — the same reasoning the rest of the chain documents.
-	// It joins at the same level as varykey (which also depends on CPDoSCheck):
-	// both are read-only against the canonical entry, so running concurrently
-	// is safe.
-	DependsOn:  []string{string(checkbase.CheckIDDiscovery), string(checkbase.CheckIDCPDoS)},
-	CVSSVector: cvssDeception,
-	CVSSScore:  8.1,
-	CWEID:      cweCacheDeception,
-	OWASP:      owaspAccessControl,
-}
+//go:embed delimiter_mapper/check.yaml
+var delimiterMapperYAML []byte
+
+var DelimiterMapperDef = findings.Catalog.MustParseCheckDefYAML("security", delimiterMapperYAML)
 
 var DelimiterMapperCheck = checkdef.NewResourceCheck(DelimiterMapperDef, runDelimiterMapper)
 
@@ -66,7 +51,7 @@ var delimiterCandidates = []string{";", ".", "$", "%00", "%0a", "%23", "%5c"}
 
 func runDelimiterMapper(ctx context.Context, target harnessx.Target, resource harnessx.Resource, _ harnessx.ResultStore) (harnessx.Result, error) {
 	if !aggressiveGate(target) {
-		return harnessx.Result{}, nil
+		return gatedOff(), nil
 	}
 	pctx := target.Data.(*checkbase.ProbeCtx)
 
@@ -172,12 +157,13 @@ func mapDelimiters(ctx context.Context, pctx *checkbase.ProbeCtx, resource harne
 			cacheNote = "and that response looks cacheable — a live cache-deception surface if the undelimited resource carries sensitive/authenticated content"
 		}
 		obs = append(obs, harnessx.Observation{
-			CheckID:     checkbase.CheckIDDelimiterMapper,
-			ResourceID:  resource.ID,
-			Title:       fmt.Sprintf("Origin-only path delimiter %q", d),
-			Description: fmt.Sprintf("inserting %q before a random path suffix still served the undelimited resource's (identical) response — the origin truncates its route at %q while a cache keying on the verbatim request path would store that response under the distinct URL; %s", d, d, cacheNote),
-			Evidence:    "probed: " + r2URL,
-			Metadata:    map[string]string{checkbase.SeverityKey: severity},
+			CheckID:       checkbase.CheckIDDelimiterMapper,
+			ResourceID:    resource.ID,
+			Title:         fmt.Sprintf("Origin-only path delimiter %q", d),
+			Description:   fmt.Sprintf("inserting %q before a random path suffix still served the undelimited resource's (identical) response — the origin truncates its route at %q while a cache keying on the verbatim request path would store that response under the distinct URL; %s", d, d, cacheNote),
+			Evidence:      "probed: " + r2URL,
+			Metadata:      map[string]string{checkbase.SeverityKey: severity},
+			Informational: severity == checkbase.SeverityInfo,
 		})
 	}
 	return obs, suffix, reverse
@@ -298,12 +284,13 @@ func probeNormalization(ctx context.Context, pctx *checkbase.ProbeCtx, resource 
 			continue
 		}
 		obs = append(obs, harnessx.Observation{
-			CheckID:     checkbase.CheckIDDelimiterMapper,
-			ResourceID:  resource.ID,
-			Title:       p.title,
-			Description: p.detail,
-			Evidence:    "probed: " + detourURL,
-			Metadata:    map[string]string{checkbase.SeverityKey: p.severity},
+			CheckID:       checkbase.CheckIDDelimiterMapper,
+			ResourceID:    resource.ID,
+			Title:         p.title,
+			Description:   p.detail,
+			Evidence:      "probed: " + detourURL,
+			Metadata:      map[string]string{checkbase.SeverityKey: p.severity},
+			Informational: p.severity == checkbase.SeverityInfo,
 		})
 	}
 	return obs
@@ -445,12 +432,13 @@ func cacheOrderObservation(resource harnessx.Resource, cdnName string, f travers
 	}
 
 	return harnessx.Observation{
-		CheckID:     checkbase.CheckIDDelimiterMapper,
-		ResourceID:  resource.ID,
-		Title:       title,
-		Description: detail + documentedOrderNote(cdnName, order),
-		Evidence:    "probed: " + evidenceURL,
-		Metadata:    map[string]string{checkbase.SeverityKey: severity},
+		CheckID:       checkbase.CheckIDDelimiterMapper,
+		ResourceID:    resource.ID,
+		Title:         title,
+		Description:   detail + documentedOrderNote(cdnName, order),
+		Evidence:      "probed: " + evidenceURL,
+		Metadata:      map[string]string{checkbase.SeverityKey: severity},
+		Informational: severity == checkbase.SeverityInfo,
 	}
 }
 
@@ -468,7 +456,8 @@ func unobservedOrderObservation(resource harnessx.Resource, cdnName string, form
 		Title:      "Cache path-normalization order not observable",
 		Description: fmt.Sprintf("the origin collapses traversal detour paths, but the cache's normalization order could not be measured (the resource was not observably served from cache). %s is documented to normalize the path %s applying its cache rules — treat that as an unverified expectation",
 			sig.Name, string(sig.PathNormalization)),
-		Metadata: map[string]string{checkbase.SeverityKey: checkbase.SeverityInfo},
+		Metadata:      map[string]string{checkbase.SeverityKey: checkbase.SeverityInfo},
+		Informational: true,
 	}}
 }
 

@@ -1,0 +1,9 @@
+id: "authenticated-response-cacheable"
+name: "Authenticated Response Marked Cacheable"
+description: "A response to an authenticated request can be stored by a shared cache or CDN, which may then serve it to another user."
+link: "https://www.cerberauth.com/docs/security-testing/vulnerabilities/cwe-200-exposure-of-sensitive-information/authenticated-response-cacheable/"
+cvss_vector: "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:L/VA:N/SC:N/SI:N/SA:N"
+cvss_score: 8.8
+cwe_id: "CWE-524"
+owasp: "API1:2023"
+tags: ["caching"]

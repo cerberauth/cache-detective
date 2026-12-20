@@ -1,0 +1,10 @@
+id: "cache.normalization_deception"
+name: "Static-Directory Path-Traversal Cache Deception"
+description: "Requests the resource through a traversal path that starts under a static directory (/static/x/../../account, and its percent-encoded and double-encoded forms) and checks whether the origin still serves the resource and the response then gets cached. A cache that applies its \"static directory\" rule to the raw path — or decodes it fewer times than the origin — stores the origin's dynamic response under a URL anyone can request (Doyhenard, \"Gotta cache 'em all\", Black Hat USA 2024)."
+tags: ["security", "cache-deception", "cache-key"]
+depends_on: ["cache.discovery", "cache.cpdos"]
+findings: ["static-directory-path-traversal-deception"]
+cost:
+  requests: 6
+  weight: medium
+intrusive: true

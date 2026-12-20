@@ -1,0 +1,10 @@
+id: "cache.response_splitting"
+name: "Response Splitting via Cache-Key Manipulation"
+description: "Injects a CRLF-encoded header/path fragment into an unkeyed input and checks whether it's reflected as literal injected headers in the (potentially cached) response — HTTP response splitting exploitable through the cache."
+tags: ["security", "cache-poisoning", "response-splitting"]
+depends_on: ["cache.discovery", "cache.error_caching"]
+findings: ["response-splitting-via-cache"]
+cost:
+  requests: 4
+  weight: medium
+intrusive: true

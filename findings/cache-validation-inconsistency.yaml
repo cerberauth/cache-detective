@@ -1,0 +1,6 @@
+id: "cache-validation-inconsistency"
+name: "Conditional Request and Redirect Caching Inconsistencies"
+description: "Conditional requests are not answered with 304, ETags are unstable, or redirects are cached with only a heuristic lifetime."
+link: "https://www.cerberauth.com/docs/security-testing/vulnerabilities/cwe-16-configuration/cache-validation-inconsistency/"
+cwe_id: "CWE-16"
+tags: ["caching", "input-validation"]

@@ -1,0 +1,8 @@
+id: "error-response-caching"
+name: "Error Response Is Cacheable"
+description: "A 4xx or 5xx response carries cache directives that let a shared cache store it and replay a transient error to other users."
+link: "https://www.cerberauth.com/docs/security-testing/vulnerabilities/cwe-200-exposure-of-sensitive-information/error-response-caching/"
+cvss_vector: "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N"
+cvss_score: 6.9
+cwe_id: "CWE-524"
+tags: ["caching", "denial-of-service"]

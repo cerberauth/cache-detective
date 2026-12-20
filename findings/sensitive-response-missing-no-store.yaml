@@ -1,0 +1,9 @@
+id: "sensitive-response-missing-no-store"
+name: "Sensitive Response Missing no-store / no-cache"
+description: "A JSON response that carries personal data or tokens lacks Cache-Control no-store and no-cache, so browsers and shared caches may keep it."
+link: "https://www.cerberauth.com/docs/security-testing/vulnerabilities/cwe-200-exposure-of-sensitive-information/sensitive-response-missing-no-store/"
+cvss_vector: "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N"
+cvss_score: 8.7
+cwe_id: "CWE-524"
+owasp: "A01:2021"
+tags: ["caching", "information-disclosure"]

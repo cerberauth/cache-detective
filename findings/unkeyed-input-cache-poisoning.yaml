@@ -1,0 +1,9 @@
+id: "unkeyed-input-cache-poisoning"
+name: "Cache Poisoning via Unkeyed Input"
+description: "The origin uses a header, cookie or query parameter that the cache leaves out of its key, so a single request can plant a response that other users receive."
+link: "https://www.cerberauth.com/docs/security-testing/vulnerabilities/cwe-435-improper-interaction-between-entities/unkeyed-input-cache-poisoning/"
+cvss_vector: "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N"
+cvss_score: 9.3
+cwe_id: "CWE-444"
+owasp: "API8:2023"
+tags: ["cache-poisoning", "caching"]

@@ -3,6 +3,7 @@ package staleserving
 import (
 	"bytes"
 	"context"
+	_ "embed"
 	"fmt"
 	"net/http"
 	"time"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/cerberauth/cache-detective/cache/checkbase"
 	"github.com/cerberauth/cache-detective/cache/checks/cacheability"
+	"github.com/cerberauth/cache-detective/findings"
 )
 
 // simulateErrorHeader is the probe header stale-if-error confirmation sends
@@ -24,13 +26,11 @@ import (
 const simulateErrorHeader = "X-Cache-Detective-Simulate-Error"
 
 // Def describes the stale-serving behavior check.
-var Def = checkbase.CheckDef{
-	ID:          string(checkbase.CheckIDStaleServing),
-	Name:        "Stale-Serving Behavior (RFC 5861)",
-	Description: "Confirms that declared stale-while-revalidate/stale-if-error directives are actually honored by the fronting cache, rather than trusting their presence in Cache-Control.",
-	Tags:        []string{"stale-serving", "rfc5861"},
-	DependsOn:   []string{string(checkbase.CheckIDDiscovery), string(checkbase.CheckIDCacheability)},
-}
+//
+//go:embed check.yaml
+var checkYAML []byte
+
+var Def = findings.Catalog.MustParseCheckDefYAML("staleserving", checkYAML)
 
 // Check runs the stale-serving behavior probe against each resource.
 var Check = checkdef.NewResourceCheck(Def, run)
@@ -109,9 +109,10 @@ func testStaleWhileRevalidate(ctx context.Context, pctx *checkbase.ProbeCtx, res
 	if wait > pctx.StaleWindowMaxWait {
 		res.WindowTooLargeToTest = true
 		return []harnessx.Observation{{
-			Title:       "stale-while-revalidate window too large to actively confirm",
-			Description: fmt.Sprintf("the declared freshness lifetime (%s) exceeds the scan's stale-window test budget (%s, see --stale-window-max-wait) — directive presence/window is reported, but stale-serving behavior wasn't actively confirmed", res.FreshnessLifetime, pctx.StaleWindowMaxWait),
-			Metadata:    map[string]string{checkbase.SeverityKey: checkbase.SeverityInfo},
+			Title:         "stale-while-revalidate window too large to actively confirm",
+			Description:   fmt.Sprintf("the declared freshness lifetime (%s) exceeds the scan's stale-window test budget (%s, see --stale-window-max-wait) — directive presence/window is reported, but stale-serving behavior wasn't actively confirmed", res.FreshnessLifetime, pctx.StaleWindowMaxWait),
+			Metadata:      map[string]string{checkbase.SeverityKey: checkbase.SeverityInfo},
+			Informational: true,
 		}}
 	}
 
@@ -180,9 +181,10 @@ func testStaleWhileRevalidate(ctx context.Context, pctx *checkbase.ProbeCtx, res
 func testStaleIfError(ctx context.Context, pctx *checkbase.ProbeCtx, resource harnessx.Resource, res *Result, base checkbase.Exchange) []harnessx.Observation {
 	if !pctx.Aggressive {
 		return []harnessx.Observation{{
-			Title:       "stale-if-error confirmation requires --aggressive",
-			Description: "Cache-Control declares stale-if-error, but confirming it means simulating an origin failure — cache-detective only attempts that under --aggressive, and only against origins/fixtures that honor its simulated-failure probe header",
-			Metadata:    map[string]string{checkbase.SeverityKey: checkbase.SeverityInfo},
+			Title:         "stale-if-error confirmation requires --aggressive",
+			Description:   "Cache-Control declares stale-if-error, but confirming it means simulating an origin failure — cache-detective only attempts that under --aggressive, and only against origins/fixtures that honor its simulated-failure probe header",
+			Metadata:      map[string]string{checkbase.SeverityKey: checkbase.SeverityInfo},
+			Informational: true,
 		}}
 	}
 

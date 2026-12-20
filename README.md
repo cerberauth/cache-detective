@@ -160,7 +160,7 @@ docker run --rm --network container:api ghcr.io/cerberauth/cache-detective \
   scan --url http://localhost:8080/
 ```
 
-See the [Docker guide](./docs/docker.mdx) for Compose usage and building the dev image from source.
+See the [Docker guide](https://www.cerberauth.com/docs/security-testing/cache-detective/docker/) for Compose usage and building the dev image from source.
 
 ---
 
@@ -346,7 +346,7 @@ cache-detective's job is inherently multi-URL (a single URL, a list, a sitemap, 
 
 ### Embedding the checks
 
-`cache.Checks()` is cache-detective's [harnessx check pack](https://github.com/cerberauth/harnessx/blob/main/docs/guides/check-packs.mdx): `cache.*` IDs, an internal `cache.discovery`, findings reported as observations, and every request built through the `ProbeCtx` (its `Probe`, credentials and optional `NewRequest` factory). Register it in another harnessx engine with `harnessx/embed`, building the pack context with `cache.NewProbeCtx`:
+`cache.Checks()` is cache-detective's [harnessx check pack](https://www.cerberauth.com/docs/libraries/harnessx/guides/check-packs/): `cache.*` IDs, an internal `cache.discovery`, findings reported as observations, and every request built through the `ProbeCtx` (its `Probe`, credentials and optional `NewRequest` factory). Register it in another harnessx engine with `harnessx/embed`, building the pack context with `cache.NewProbeCtx`:
 
 ```go
 pack, _ := embed.Select(cache.Checks(), checkbase.CheckIDAuthCacheable)

@@ -255,6 +255,15 @@ type ScanOptions struct {
 	MaxResourceConcurrency int
 }
 
+// NewEngine returns a harnessx engine with the checks ScanAll runs registered.
+func NewEngine(opts ...harnessx.Option) (*harnessx.Engine, error) {
+	engine := harnessx.New(opts...)
+	if err := engine.Register(Checks()...); err != nil {
+		return nil, fmt.Errorf("cache: registering checks: %w", err)
+	}
+	return engine, nil
+}
+
 // ScanAll registers every check via BuildChecks and runs them against the
 // resources in opts.ProbeCtx.Resources, returning the harnessx.ScanSummary.
 func ScanAll(ctx context.Context, target string, opts ScanOptions) (harnessx.ScanSummary, error) {
@@ -271,9 +280,9 @@ func ScanAll(ctx context.Context, target string, opts ScanOptions) (harnessx.Sca
 		engineOpts = append(engineOpts, harnessx.WithMaxResourceConcurrency(opts.MaxResourceConcurrency))
 	}
 
-	engine := harnessx.New(engineOpts...)
-	if err := engine.Register(Checks()...); err != nil {
-		return harnessx.ScanSummary{}, fmt.Errorf("cache: registering checks: %w", err)
+	engine, err := NewEngine(engineOpts...)
+	if err != nil {
+		return harnessx.ScanSummary{}, err
 	}
 
 	return engine.Run(ctx, harnessx.Target{URL: target, Data: pctx}, opts.RunOptions...)

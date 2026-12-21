@@ -45,6 +45,7 @@ to cache keys, Vary handling, and cache-related security issues.`,
 
 	rootCmd.AddCommand(scanCmd)
 	rootCmd.AddCommand(diffCmd)
+	rootCmd.AddCommand(assertCmd)
 	rootCmd.AddCommand(newCatalogCmd())
 
 	rootCmd.PersistentFlags().BoolVarP(&sqaOptOut, "sqa-opt-out", "", false, "Opt out of sending anonymous usage statistics and crash reports to help improve the tool")

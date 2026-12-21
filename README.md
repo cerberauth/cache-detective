@@ -57,6 +57,7 @@
 | stale-while-revalidate behavior confirmation (RFC 5861) | ✓ |
 | stale-if-error behavior confirmation (RFC 5861) | `--aggressive` |
 | JSON output + drift detection between two scans (`diff`) | ✓ |
+| Per-finding remediation guidance (add the input to the cache key, strip it at the edge, `no-store, private`, fix `Vary`, disable fat GET, align cache/origin URL parsing) in every report format except SARIF | ✓ |
 
 ---
 
@@ -230,6 +231,8 @@ cache-detective scan (--url <url> [--crawl] | --list <file> | --sitemap <url> | 
 | `--report-url` | HTTP endpoint to POST the report to |
 | `--report-header` | Additional HTTP headers for the report transport (`key=value`, repeatable) |
 | `--report-format` | Format for `--report-url` (default `json`) |
+
+Every finding in the report carries its severity, its description and a `remediation` telling how to fix that type of finding.
 
 ```sh
 # Single URL

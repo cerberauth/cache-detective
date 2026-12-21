@@ -158,6 +158,7 @@ Use only against systems you own or have explicit written permission to test.`,
 			return err
 		}
 		defer cleanup()
+		sinks = withRemediationSinks(sinks)
 
 		showAllFindings, err := cobrareportx.ShowAllFindingsFromFlags(cmd)
 		if err != nil {

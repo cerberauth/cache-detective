@@ -56,7 +56,8 @@
 | Conditional-request (304) validation, flapping `ETag` detection, redirect caching | ✓ |
 | stale-while-revalidate behavior confirmation (RFC 5861) | ✓ |
 | stale-if-error behavior confirmation (RFC 5861) | `--aggressive` |
-| JSON output + drift detection between two scans (`diff`) | ✓ |
+| JSON output + drift detection between two scans (`diff`), with a severity threshold for CI (`--fail-on`) | ✓ |
+| Header-assertion gates for CI (`assert`): e.g. static assets `immutable`, login pages `no-store` | ✓ |
 | Per-finding remediation guidance (add the input to the cache key, strip it at the edge, `no-store, private`, fix `Vary`, disable fat GET, align cache/origin URL parsing) in every report format except SARIF | ✓ |
 
 ---
@@ -173,6 +174,7 @@ cache-detective [command] [flags]
 Commands:
   scan      Analyze cacheability and live cache behavior for one or more URLs
   diff      Compare two JSON scans to detect cache-config drift
+  assert    Check that responses carry the expected caching headers
   catalog   Browse the checks and findings offline
 ```
 
@@ -295,7 +297,56 @@ cache-detective diff <before.json> <after.json>
 cache-detective diff before.json after.json
 ```
 
-Exits `1` when any finding was added or changed severity.
+Only findings that were observed are compared; the finding types a scan tested and found clean are ignored. A finding without a CVSS severity uses the severity its check reported.
+
+| Flag | Description |
+|------|-------------|
+| `--fail-on` | Exit `1` when a finding appears, or rises in severity, at or above this level: `none`, `info`, `low`, `medium`, `high` or `critical` (default `info`, so any new finding fails) |
+
+```sh
+# Fail the build only on new high or critical findings
+cache-detective diff --fail-on high before.json after.json
+```
+
+A finding that disappears or drops in severity never fails the command.
+
+### assert
+
+Fetches the URLs of a rules file and checks their response headers, to gate a CI build on caching rules such as "static assets must be `immutable`" and "login pages must be `no-store`". Redirects are not followed, so a rule checks the response of its own URL.
+
+```yaml
+base_url: https://example.com        # optional, prefix for relative urls
+rules:
+  - name: static assets are immutable
+    url: /static/app.js
+    status: 200                       # optional
+    expect:
+      Cache-Control:
+        contains: [immutable, max-age=31536000]
+  - name: login is never cached
+    url: /login
+    expect:
+      Cache-Control: {contains: [no-store]}
+      Set-Cookie: {absent: true}
+```
+
+A header expectation can set `equals`, `contains` (case-insensitive, all of them), `matches` (a regular expression) and `absent`; they all have to hold.
+
+```sh
+cache-detective assert --rules rules.yaml
+cache-detective assert --rules rules.yaml --base-url https://staging.example.com --bearer "$TOKEN"
+```
+
+| Flag | Description |
+|------|-------------|
+| `--rules` | Path to the YAML rules file (required) |
+| `--base-url` | Prefix for relative rule URLs, overriding `base_url` of the rules file |
+| `--header` | Custom request header `Name=Value` (repeatable) |
+| `--cookie` | Cookie `name=value` to send with every request (repeatable) |
+| `--bearer` | Bearer token to send with every request |
+| `--timeout` | Per-request timeout (default `15s`) |
+
+Exits `1` when a rule fails or its URL cannot be fetched.
 
 ### catalog
 

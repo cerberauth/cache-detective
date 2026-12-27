@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="https://www.cerberauth.com/logos/cache-detective.png" height="150" alt="cache-detective logo">
+
 # cache-detective
 
 **A CLI that analyzes live URLs for HTTP cacheability, live cache state, CDN behavior, and cache-related security issues.**

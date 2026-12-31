@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/cerberauth/harnessx"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -104,5 +105,24 @@ func TestParseCacheControl(t *testing.T) {
 	}
 	if assert.NotNil(t, cc.StaleWhileRevalidate) {
 		assert.Equal(t, 30, *cc.StaleWhileRevalidate)
+	}
+}
+
+func TestEvidenceConfidence(t *testing.T) {
+	cases := []struct {
+		body      string
+		setCookie []string
+		want      harnessx.Confidence
+	}{
+		{body: "contact us: hello@example.com", want: harnessx.ConfidenceTentative},
+		{body: "order 1234 5678 9012 3456", want: harnessx.ConfidenceTentative},
+		{body: `{"email":"a@example.com","access_token":"x"}`},
+		{body: "hello@example.com", setCookie: []string{"session=1"}},
+		{body: "nothing"},
+	}
+	for _, tc := range cases {
+		if got := EvidenceConfidence([]byte(tc.body), tc.setCookie); got != tc.want {
+			t.Errorf("%q: confidence = %q, want %q", tc.body, got, tc.want)
+		}
 	}
 }

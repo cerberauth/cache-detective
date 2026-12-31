@@ -106,8 +106,18 @@ func runDelimiterDeception(ctx context.Context, target harnessx.Target, resource
 					severity = checkbase.SeverityCritical
 				}
 
+				confidence, ok := ex.Confirm(ctx, deceptionConfidence(authenticated, base), func(again checkbase.Exchange) bool {
+					return sameResponse(base, again) && cacheableResponse(again.Method, again.StatusCode, again.Header)
+				})
+				if !ok {
+					continue
+				}
 				found[delim] = true
 				obs = append(obs, harnessx.Observation{
+					Confidence: confidence,
+					// what was cached holds the data of the user
+					Exchange:      ex.Withheld(),
+					Baseline:      base.Withheld(),
 					CheckID:       checkbase.CheckIDDelimiterDeception,
 					ResourceID:    resource.ID,
 					Title:         "Cache deception via confirmed origin delimiter",

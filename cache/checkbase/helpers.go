@@ -158,6 +158,9 @@ type Exchange struct {
 	Duration   time.Duration
 	RequestURL string
 	Method     string
+
+	request *http.Request
+	client  *http.Client
 }
 
 // noRedirect makes client stop at the first response instead of
@@ -203,5 +206,7 @@ func doWithClient(ctx context.Context, client *http.Client, req *http.Request) (
 		Duration:   resp.Duration,
 		RequestURL: req.URL.String(),
 		Method:     req.Method,
+		request:    req,
+		client:     client,
 	}, nil
 }

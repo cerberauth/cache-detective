@@ -34,6 +34,9 @@ type AnalysisResult struct {
 
 	Authenticated bool
 
+	// Proof is the request and response analysed, without its body.
+	Proof *harnessx.Exchange
+
 	// Body is the response body, captured only so the authenticated-cacheable
 	// check (AuthCheck) can scan it for PII/token/credential exposure without
 	// re-requesting the resource. Not otherwise used by cacheability analysis.

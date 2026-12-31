@@ -4,6 +4,7 @@ description: "Validates conditional-request handling (If-None-Match/If-Modified-
 tags: ["consistency", "validation"]
 depends_on: ["cache.discovery", "cache.cacheability"]
 findings: ["cache-validation-inconsistency"]
+confidence: firm
 cost:
   requests: 2
   weight: light

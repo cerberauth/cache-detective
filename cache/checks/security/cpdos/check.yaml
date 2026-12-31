@@ -4,6 +4,7 @@ description: "Provokes an origin error via an oversized header block, an HTTP me
 tags: ["security", "cache-poisoning", "cpdos", "denial-of-service"]
 depends_on: ["cache.discovery", "cache.response_splitting"]
 findings: ["cache-poisoned-denial-of-service"]
+confidence: firm
 cost:
   requests: 6
   weight: medium

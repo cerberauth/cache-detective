@@ -4,6 +4,7 @@ description: "Looks for request inputs the origin parses but the cache key ignor
 tags: ["security", "cache-poisoning", "cache-key", "fat-get", "parameter-cloaking"]
 depends_on: ["cache.discovery", "cache.cpdos"]
 findings: ["fat-get-parameter-cloaking"]
+confidence: confirmed
 cost:
   requests: 6
   weight: medium

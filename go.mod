@@ -3,9 +3,9 @@ module github.com/cerberauth/cache-detective
 go 1.27.0
 
 require (
-	github.com/cerberauth/harnessx v0.7.1
-	github.com/cerberauth/reportx v0.5.0
-	github.com/cerberauth/x v0.0.0-20261219231924-a188a8b0cb32
+	github.com/cerberauth/harnessx v0.7.2-0.20270102110237-2b319a01b2c4
+	github.com/cerberauth/reportx v0.5.1-0.20270102112406-d61169399642
+	github.com/cerberauth/x v0.0.0-20270102112439-d70b664a7d16
 	github.com/getargvio/argvio-go v0.7.0
 	github.com/spf13/cobra v1.10.2
 	github.com/stretchr/testify v1.12.1

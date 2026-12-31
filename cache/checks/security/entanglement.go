@@ -120,7 +120,14 @@ func probeFatGET(ctx context.Context, pctx *checkbase.ProbeCtx, resource harness
 		if err != nil || !reflectsMarker(confirm) {
 			continue
 		}
+		confidence, ok := confirm.Confirm(ctx, "", reflectsMarker)
+		if !ok {
+			continue
+		}
 		return []harnessx.Observation{{
+			Confidence:  confidence,
+			Exchange:    confirm.Proof(),
+			Baseline:    poisoned.Proof(),
 			CheckID:     checkbase.CheckIDEntanglement,
 			ResourceID:  resource.ID,
 			Title:       "Cache poisoning via fat GET request body",
@@ -169,7 +176,14 @@ func probeParameterCloaking(ctx context.Context, pctx *checkbase.ProbeCtx, resou
 		if err != nil || !reflectsMarker(confirm) {
 			continue
 		}
+		confidence, ok := confirm.Confirm(ctx, "", reflectsMarker)
+		if !ok {
+			continue
+		}
 		return []harnessx.Observation{{
+			Confidence:  confidence,
+			Exchange:    confirm.Proof(),
+			Baseline:    poisoned.Proof(),
 			CheckID:     checkbase.CheckIDEntanglement,
 			ResourceID:  resource.ID,
 			Title:       fmt.Sprintf("Cache poisoning via parameter cloaking (%s)", name),

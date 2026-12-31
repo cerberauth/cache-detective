@@ -4,6 +4,7 @@ description: "Requests the resource with many distinct random values for one que
 tags: ["security", "cache-key", "denial-of-service"]
 depends_on: ["cache.discovery", "cache.cpdos"]
 findings: ["cache-key-explosion"]
+confidence: tentative
 cost:
   requests: 21
   weight: heavy

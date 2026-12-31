@@ -4,6 +4,7 @@ description: "Flags a cacheable response that carries Set-Cookie without Cache-C
 tags: ["cacheability", "security", "rfc9111"]
 depends_on: ["cache.cacheability"]
 findings: ["cacheable-response-sets-cookie"]
+confidence: confirmed
 cost:
   requests: 0
   weight: light

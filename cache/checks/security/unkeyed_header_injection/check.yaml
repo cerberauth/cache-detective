@@ -4,6 +4,7 @@ description: "Wordlist-driven mining across headers, cookies, and query paramete
 tags: ["security", "cache-poisoning"]
 depends_on: ["cache.discovery"]
 findings: ["unkeyed-input-cache-poisoning"]
+confidence: confirmed
 cost:
   requests: 10
   weight: heavy

@@ -4,6 +4,7 @@ description: "Issues N probe requests per resource and classifies each response'
 tags: ["live-state", "cdn"]
 depends_on: ["cache.discovery", "cache.cacheability"]
 findings: ["non-cacheable-response-served-from-cache"]
+confidence: confirmed
 cost:
   requests: 3
   weight: medium

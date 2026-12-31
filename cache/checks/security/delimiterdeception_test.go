@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/cerberauth/harnessx"
@@ -12,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/cerberauth/cache-detective/cache/cdn"
 	"github.com/cerberauth/cache-detective/cache/checkbase"
 	"github.com/cerberauth/cache-detective/cache/checks/security"
 )
@@ -109,4 +111,38 @@ func TestDelimiterDeceptionCheck_GatedOffWithoutAggressive(t *testing.T) {
 	require.True(t, ok)
 	assert.True(t, res.Skipped)
 	assert.Empty(t, res.Observations)
+}
+
+// A suffix whose confirmation fails must not stop the next ones of the same
+// delimiter from being tried.
+func TestDelimiterDeceptionCheck_TriesTheNextSuffixAfterATransientAnswer(t *testing.T) {
+	var deceptive atomic.Int32
+	var first atomic.Value
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path := r.URL.EscapedPath()
+		route, suffix, delimited := strings.Cut(path, ";")
+		if route != "/account" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		if delimited && strings.Contains(suffix, ".") {
+			first.CompareAndSwap(nil, path)
+			if first.Load() == path && deceptive.Add(1) > 1 {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+		}
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+		_, _ = w.Write([]byte("secret-account-data"))
+	}))
+	defer srv.Close()
+	pctx := (&checkbase.ProbeCtx{Probe: probe.New(probe.WithMaxRetries(0)), Aggressive: true, MaxAggressiveRequests: 40, BearerToken: "test-session-token"}).WithDefaults()
+	cdn.DiscoveredQuirks.Record(cdn.TargetQuirks{Origin: srv.URL, Delimiters: []cdn.DelimiterDiscrepancy{{Delimiter: ";", OriginOnly: true}}})
+	resource := harnessx.Resource{ID: "r", URL: srv.URL + "/account"}
+
+	result, err := security.DelimiterDeceptionCheck.RunResource(context.Background(), harnessx.Target{URL: srv.URL, Data: &pctx}, resource, harnessx.NewStaticResultStore())
+
+	require.NoError(t, err)
+	require.Len(t, result.Observations, 1)
+	assert.Equal(t, int32(2), deceptive.Load(), "the first suffix is repeated once")
 }

@@ -68,7 +68,9 @@ func run(ctx context.Context, target harnessx.Target, resource harnessx.Resource
 				res.RedirectCacheable = analysis.Cacheable
 				if analysis.Cacheable && analysis.CacheControl.MaxAge == nil && analysis.CacheControl.SMaxAge == nil && analysis.Expires == nil {
 					obs = append(obs, harnessx.Observation{
+						Exchange:    analysis.Proof,
 						Title:       "Redirect cached with only heuristic freshness",
+						Confidence:  harnessx.ConfidenceConfirmed,
 						Description: fmt.Sprintf("a %d redirect is cacheable by default status semantics but carries no explicit freshness (max-age/s-maxage/Expires) — caches may apply their own heuristic TTL, which can outlive the redirect's intended lifetime", base.StatusCode),
 						Metadata:    map[string]string{checkbase.SeverityKey: checkbase.SeverityLow},
 					})
@@ -93,8 +95,17 @@ func run(ctx context.Context, target harnessx.Target, resource harnessx.Resource
 			if err == nil {
 				honored := cond.StatusCode == http.StatusNotModified
 				res.ConditionalRequestHonored = &honored
+				confidence, confirmed := harnessx.Confidence(""), false
 				if !honored {
+					confidence, confirmed = cond.Confirm(ctx, "", func(again checkbase.Exchange) bool {
+						return again.StatusCode != http.StatusNotModified
+					})
+				}
+				if confirmed {
 					obs = append(obs, harnessx.Observation{
+						Confidence:  confidence,
+						Exchange:    cond.Headers(),
+						Baseline:    base.Headers(),
 						Title:       "Conditional request not honored",
 						Description: fmt.Sprintf("a request with If-None-Match/If-Modified-Since matching the resource's own validator got status %d instead of 304 Not Modified — the origin/cache isn't revalidating correctly, forcing full re-transfers", cond.StatusCode),
 						Metadata:    map[string]string{checkbase.SeverityKey: checkbase.SeverityLow},
@@ -109,10 +120,20 @@ func run(ctx context.Context, target harnessx.Target, resource harnessx.Resource
 	// re-transfer every time even if the server honors If-None-Match.
 	if etag != "" {
 		if again, err := fetchAgain(ctx, pctx, resource.URL); err == nil {
-			if again.Header.Get("ETag") != etag && string(again.Body) == string(base.Body) && again.StatusCode == base.StatusCode {
+			unstable := func(other checkbase.Exchange) bool {
+				return other.Header.Get("ETag") != etag && string(other.Body) == string(base.Body) && other.StatusCode == base.StatusCode
+			}
+			confidence, confirmed := harnessx.Confidence(""), unstable(again)
+			if confirmed {
+				confidence, confirmed = again.Confirm(ctx, harnessx.ConfidenceConfirmed, unstable)
+			}
+			if confirmed {
 				res.ValidatorUnstable = true
 				obs = append(obs, harnessx.Observation{
 					Title:       "Unstable ETag validator",
+					Confidence:  confidence,
+					Exchange:    again.Headers(),
+					Baseline:    base.Headers(),
 					Description: fmt.Sprintf("two consecutive requests returned byte-identical bodies but different ETags (%s, then %s) — a validator that flaps on unchanged content can never match a later If-None-Match, so caches can't revalidate and must re-transfer the full response every time", etag, again.Header.Get("ETag")),
 					Evidence:    fmt.Sprintf("ETag %s != %s", etag, again.Header.Get("ETag")),
 					Metadata:    map[string]string{checkbase.SeverityKey: checkbase.SeverityLow},

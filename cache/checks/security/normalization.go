@@ -120,6 +120,12 @@ func runNormalizationDeception(ctx context.Context, target harnessx.Target, reso
 			if err != nil || !sameResponse(base, ex) || !cacheableResponse(ex.Method, ex.StatusCode, ex.Header) {
 				continue
 			}
+			level, ok := ex.Confirm(ctx, "", func(again checkbase.Exchange) bool {
+				return sameResponse(base, again) && cacheableResponse(again.Method, again.StatusCode, again.Header)
+			})
+			if !ok {
+				continue
+			}
 			found[v.name] = true
 
 			// The detour matching the canonical response only shows the origin
@@ -127,11 +133,13 @@ func runNormalizationDeception(ctx context.Context, target harnessx.Target, reso
 			// a HIT here, on a resource whose canonical URL is not cached, is
 			// the deception working.
 			severity := checkbase.SeverityMedium
+			confidence := harnessx.ConfidenceFirm
 			cacheNote := "the response is cacheable by its headers, but no cache HIT was observed on a repeat request, so confirm the fronting cache actually stores it"
 			if budget > 0 {
 				budget--
 				if repeat, err := fetchExchange(ctx, pctx, detourURL); err == nil && cdn.Detect(repeat.Header).State == cdn.StateHit {
 					severity = checkbase.SeverityHigh
+					confidence = harnessx.ConfidenceConfirmed
 					cacheNote = "and a repeat request was served from cache (HIT) while the canonical URL is not cached — a live cache-deception surface if the resource carries sensitive/authenticated content"
 				}
 			}
@@ -139,11 +147,16 @@ func runNormalizationDeception(ctx context.Context, target harnessx.Target, reso
 				CheckID:       checkbase.CheckIDNormalizationDeception,
 				ResourceID:    resource.ID,
 				Title:         v.title,
+				Confidence:    confidence,
 				Description:   fmt.Sprintf("requesting the resource through %q returned the canonical response: %s; %s", prefix, v.detail, cacheNote),
 				Evidence:      "probed: " + detourURL,
 				Metadata:      map[string]string{checkbase.SeverityKey: severity},
 				Informational: severity == checkbase.SeverityInfo,
 			})
+			if level != "" {
+				obs[len(obs)-1].Confidence = obs[len(obs)-1].Confidence.AtMost(level)
+			}
+			obs[len(obs)-1].Exchange, obs[len(obs)-1].Baseline = ex.Withheld(), base.Withheld()
 		}
 	}
 	return harnessx.Result{Observations: obs}, nil

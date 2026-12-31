@@ -4,6 +4,7 @@ description: "Broad, non-aggressive pass across every crawled resource: flags a 
 tags: ["security", "information-disclosure"]
 depends_on: ["cache.cacheability", "cache.live_state"]
 findings: ["sensitive-response-missing-no-store", "session-content-served-from-cache"]
+confidence: firm
 cost:
   requests: 0
   weight: light

@@ -11,6 +11,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/cerberauth/harnessx"
+
 	"github.com/cerberauth/cache-detective/cache/checkbase"
 	"github.com/cerberauth/cache-detective/cache/checks/security"
 )
@@ -71,6 +73,7 @@ func TestKeyCollision_DetectsNormalizingCache(t *testing.T) {
 	assert.Equal(t, "Cache-key path collision via path traversal", res.Observations[0].Title)
 	assert.Equal(t, checkbase.SeverityCritical, res.Observations[0].Metadata[checkbase.SeverityKey])
 	assert.Contains(t, res.Observations[0].Evidence, "/static/")
+	assert.Equal(t, harnessx.ConfidenceFirm, res.Observations[0].Confidence)
 }
 
 func TestKeyCollision_NeverTouchesTheResourceItself(t *testing.T) {

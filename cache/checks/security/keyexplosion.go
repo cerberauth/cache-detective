@@ -77,6 +77,7 @@ func runKeyExplosion(ctx context.Context, target harnessx.Target, resource harne
 	}
 
 	return harnessx.Result{Observations: []harnessx.Observation{{
+		Exchange:    repeat.Headers(),
 		CheckID:     checkbase.CheckIDKeyExplosion,
 		ResourceID:  resource.ID,
 		Title:       "Unbounded cache-key cardinality",

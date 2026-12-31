@@ -4,6 +4,7 @@ description: "Flags a response sent with credentials (bearer token or cookies) t
 tags: ["cacheability", "security", "rfc9111"]
 depends_on: ["cache.cacheability"]
 findings: ["authenticated-response-cacheable"]
+confidence: firm
 cost:
   requests: 0
   weight: light

@@ -232,11 +232,16 @@ cache-detective scan (--url <url> [--crawl] | --list <file> | --sitemap <url> | 
 | `--output` | File path to additionally write the report to |
 | `--output-format` | Format for `--output` (default `json`) |
 | `--show-all-findings` | Show every finding on stdout, not just vulnerable ones |
+| `--min-confidence` | Least confidence of the findings shown in the terminal: `tentative`, `firm` (default) or `confirmed`. Files and `--report-url` always get every finding |
 | `--report-url` | HTTP endpoint to POST the report to |
 | `--report-header` | Additional HTTP headers for the report transport (`key=value`, repeatable) |
 | `--report-format` | Format for `--report-url` (default `json`) |
 
+A finding resting on a comparison has its decisive request sent a second time, so a transient response is not reported; when it cannot be repeated, it is at most `firm`. Findings carry the request and response proving them, and the one they were compared to, as evidence. Credential headers, cookies and the values of `--header` are masked, and response bodies holding another user's data are withheld.
+
 Every finding in the report carries its severity, its description and a `remediation` telling how to fix that type of finding.
+
+Each observed finding also carries a `confidence`: `confirmed` (observed and verified, or a plain fact of the response), `firm` (strong signal, not verified) or `tentative` (heuristic, or a legitimate site could answer the same). `tentative` findings are hidden from the terminal by default, which says how many.
 
 ```sh
 # Single URL
@@ -304,6 +309,7 @@ Only findings that were observed are compared; the finding types a scan tested a
 | Flag | Description |
 |------|-------------|
 | `--fail-on` | Exit `1` when a finding appears, or rises in severity, at or above this level: `none`, `info`, `low`, `medium`, `high` or `critical` (default `info`, so any new finding fails) |
+| `--min-confidence` | Least confidence of a finding that fails the command: `tentative`, `firm` (default) or `confirmed`. A finding without one always counts |
 
 ```sh
 # Fail the build only on new high or critical findings

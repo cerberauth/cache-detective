@@ -4,6 +4,7 @@ description: "For each host-controlling header left out of the cache key, tries 
 tags: ["security", "cache-poisoning"]
 depends_on: ["cache.discovery", "cache.cpdos"]
 findings: ["unkeyed-header-exploitation"]
+confidence: confirmed
 cost:
   requests: 10
   weight: medium

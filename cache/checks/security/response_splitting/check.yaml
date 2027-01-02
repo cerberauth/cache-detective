@@ -4,6 +4,7 @@ description: "Injects a CRLF-encoded header/path fragment into an unkeyed input 
 tags: ["security", "cache-poisoning", "response-splitting"]
 depends_on: ["cache.discovery", "cache.error_caching"]
 findings: ["response-splitting-via-cache"]
+confidence: confirmed
 cost:
   requests: 4
   weight: medium

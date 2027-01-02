@@ -44,6 +44,11 @@ type Probe struct {
 	Declared  bool   // present in the response's declared Vary header
 	Keyed     bool   // true when varying this input produced a different cached response
 	Evidence  string
+
+	// confidence, decisive and baseline prove an undeclared input.
+	confidence harnessx.Confidence
+	decisive   checkbase.Exchange
+	baseline   checkbase.Exchange
 }
 
 // Result is the cache-key analysis outcome for one resource.
@@ -101,11 +106,21 @@ func run(ctx context.Context, target harnessx.Target, resource harnessx.Resource
 
 		declared := containsFold(res.DeclaredVary, dim.name)
 		observedDiff := differs(base, ex)
+		var confidence harnessx.Confidence
+		if observedDiff && !declared {
+			// a response changing on its own would not differ twice
+			confidence, observedDiff = ex.Confirm(ctx, harnessx.ConfidenceTentative, func(again checkbase.Exchange) bool {
+				return differs(base, again)
+			})
+		}
 		res.Probes = append(res.Probes, Probe{
-			Dimension: dim.name,
-			Declared:  declared,
-			Keyed:     observedDiff,
-			Evidence:  fmt.Sprintf("declared in Vary: %v, observed response change: %v", declared, observedDiff),
+			confidence: confidence,
+			decisive:   ex,
+			baseline:   base,
+			Dimension:  dim.name,
+			Declared:   declared,
+			Keyed:      observedDiff,
+			Evidence:   fmt.Sprintf("declared in Vary: %v, observed response change: %v", declared, observedDiff),
 		})
 	}
 
@@ -122,11 +137,20 @@ func run(ctx context.Context, target harnessx.Target, resource harnessx.Resource
 			if err == nil {
 				declared := containsFold(res.DeclaredVary, "cookie")
 				observedDiff := differs(base, ex)
+				var confidence harnessx.Confidence
+				if observedDiff && !declared {
+					confidence, observedDiff = ex.Confirm(ctx, harnessx.ConfidenceTentative, func(again checkbase.Exchange) bool {
+						return differs(base, again)
+					})
+				}
 				res.Probes = append(res.Probes, Probe{
-					Dimension: "cookie",
-					Declared:  declared,
-					Keyed:     observedDiff,
-					Evidence:  fmt.Sprintf("declared in Vary: %v, observed response change: %v", declared, observedDiff),
+					confidence: confidence,
+					decisive:   ex,
+					baseline:   base,
+					Dimension:  "cookie",
+					Declared:   declared,
+					Keyed:      observedDiff,
+					Evidence:   fmt.Sprintf("declared in Vary: %v, observed response change: %v", declared, observedDiff),
 				})
 			}
 		}
@@ -174,12 +198,22 @@ func credentialLeakFindings(ctx context.Context, pctx *checkbase.ProbeCtx, resou
 		return nil
 	}
 
-	finding := func(severity, description string) []harnessx.Observation {
+	finding := func(severity string, level harnessx.Confidence, description string) []harnessx.Observation {
+		confidence, confirmed := anon.Confirm(ctx, level, func(again checkbase.Exchange) bool {
+			return again.StatusCode == base.StatusCode && string(again.Body) == string(base.Body)
+		})
+		if !confirmed {
+			return nil
+		}
 		return []harnessx.Observation{{
-			CheckID:       checkbase.CheckIDVaryKey,
-			FindingID:     "authenticated-response-served-to-unauthenticated-request",
-			ResourceID:    resource.ID,
-			Title:         "Authenticated response served to unauthenticated request",
+			CheckID:    checkbase.CheckIDVaryKey,
+			FindingID:  "authenticated-response-served-to-unauthenticated-request",
+			ResourceID: resource.ID,
+			Title:      "Authenticated response served to unauthenticated request",
+			Confidence: confidence,
+			// the answer holds what the credentials give access to
+			Exchange:      anon.Withheld(),
+			Baseline:      isolated.Withheld(),
 			Description:   description,
 			Evidence:      fmt.Sprintf("status=%d, %d-byte body identical with and without credentials; cache state on the credential-less request: %s", anon.StatusCode, len(anon.Body), cdn.Detect(anon.Header).State),
 			Metadata:      map[string]string{checkbase.SeverityKey: severity},
@@ -189,9 +223,9 @@ func credentialLeakFindings(ctx context.Context, pctx *checkbase.ProbeCtx, resou
 
 	switch {
 	case isolated.StatusCode != anon.StatusCode || string(isolated.Body) != string(anon.Body):
-		return finding(checkbase.SeverityCritical, "a request with no Authorization/Cookie received the authenticated response, but the same credential-less request against a cache-buster-isolated URL did not — the origin withholds this content from anonymous callers and a cache in front of it replayed it anyway, so credentials aren't part of its cache key")
+		return finding(checkbase.SeverityCritical, harnessx.ConfidenceConfirmed, "a request with no Authorization/Cookie received the authenticated response, but the same credential-less request against a cache-buster-isolated URL did not — the origin withholds this content from anonymous callers and a cache in front of it replayed it anyway, so credentials aren't part of its cache key")
 	case cdn.Detect(anon.Header).State == cdn.StateHit && cdn.Detect(isolated.Header).State == cdn.StateHit:
-		return finding(checkbase.SeverityHigh, "a request with no Authorization/Cookie was served the authenticated response from cache (HIT). The cache-buster-isolated request was a HIT too, so the cache ignores the query string and the origin's behavior for anonymous callers couldn't be observed in isolation — treat as a probable credential-less cache hit, and confirm the content is meant to be public")
+		return finding(checkbase.SeverityHigh, harnessx.ConfidenceFirm, "a request with no Authorization/Cookie was served the authenticated response from cache (HIT). The cache-buster-isolated request was a HIT too, so the cache ignores the query string and the origin's behavior for anonymous callers couldn't be observed in isolation — treat as a probable credential-less cache hit, and confirm the content is meant to be public")
 	}
 	return nil
 }
@@ -221,6 +255,9 @@ func findingsFrom(res Result, resourceID string) []harnessx.Observation {
 				FindingID:   "undeclared-cache-key-input",
 				ResourceID:  resourceID,
 				Title:       fmt.Sprintf("Undeclared cache-key input: %s", p.Dimension),
+				Confidence:  p.confidence,
+				Exchange:    p.decisive.Headers(),
+				Baseline:    p.baseline.Headers(),
 				Description: fmt.Sprintf("varying %s changed the response, but it is not declared in Vary — a cache-poisoning surface if the value is attacker-controlled", p.Dimension),
 				Evidence:    p.Evidence,
 				Metadata:    map[string]string{checkbase.SeverityKey: checkbase.SeverityMedium},

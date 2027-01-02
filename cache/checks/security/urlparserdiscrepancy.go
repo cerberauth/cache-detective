@@ -123,7 +123,14 @@ func probeKeyNormalizationPoisoning(ctx context.Context, pctx *checkbase.ProbeCt
 			continue
 		}
 
+		confidence, ok := confirm.Confirm(ctx, "", reflectsMarker)
+		if !ok {
+			continue
+		}
 		obs = append(obs, harnessx.Observation{
+			Confidence:  confidence,
+			Exchange:    confirm.Proof(),
+			Baseline:    poisoned.Proof(),
 			CheckID:     checkbase.CheckIDURLParserDiscrepancy,
 			ResourceID:  resource.ID,
 			Title:       fmt.Sprintf("Cache-key normalization poisoning (%s traversal)", form.name),
@@ -163,7 +170,14 @@ func probeBackendDelimiterPoisoning(ctx context.Context, pctx *checkbase.ProbeCt
 		return harnessx.Observation{}, false
 	}
 
+	confidence, ok := confirm.Confirm(ctx, "", reflectsMarker)
+	if !ok {
+		return harnessx.Observation{}, false
+	}
 	return harnessx.Observation{
+		Confidence:  confidence,
+		Exchange:    confirm.Proof(),
+		Baseline:    poisoned.Proof(),
 		CheckID:     checkbase.CheckIDURLParserDiscrepancy,
 		ResourceID:  resource.ID,
 		Title:       fmt.Sprintf("Cache-key poisoning via back-end delimiter %q", delim),
@@ -201,7 +215,14 @@ func probeFrontendDelimiterPoisoning(ctx context.Context, pctx *checkbase.ProbeC
 		return harnessx.Observation{}, false
 	}
 
+	confidence, ok := confirm.Confirm(ctx, "", reflectsMarker)
+	if !ok {
+		return harnessx.Observation{}, false
+	}
 	return harnessx.Observation{
+		Confidence:  confidence,
+		Exchange:    confirm.Proof(),
+		Baseline:    poisoned.Proof(),
 		CheckID:     checkbase.CheckIDURLParserDiscrepancy,
 		ResourceID:  resource.ID,
 		Title:       fmt.Sprintf("Cache-key poisoning via front-end delimiter %q", delim),

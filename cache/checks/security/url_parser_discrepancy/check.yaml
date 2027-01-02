@@ -4,6 +4,7 @@ description: "Tests cache-vs-origin path-parsing mismatches that let an attacker
 tags: ["security", "cache-poisoning", "cache-key"]
 depends_on: ["cache.discovery", "cache.delimiter_mapper"]
 findings: ["url-parser-discrepancy-poisoning"]
+confidence: confirmed
 cost:
   requests: 10
   weight: medium

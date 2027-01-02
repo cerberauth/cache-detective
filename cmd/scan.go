@@ -165,6 +165,11 @@ Use only against systems you own or have explicit written permission to test.`,
 			return err
 		}
 
+		minConfidence, err := cobrareportx.MinConfidenceFromFlags(cmd)
+		if err != nil {
+			return err
+		}
+
 		reportxReporter := harnessreport.New(ctx, harnessreport.Config{
 			ToolName:        name,
 			ToolVersion:     toolVersion,
@@ -172,6 +177,8 @@ Use only against systems you own or have explicit written permission to test.`,
 			Sinks:           sinks,
 			Checks:          cache.Checks(),
 			ShowAllFindings: showAllFindings,
+			MinConfidence:   minConfidence,
+			RedactOptions:   redactOptions(scanHeaders, scanCookies),
 		})
 
 		resourcesPerScan.Record(ctx, float64(len(resources)), resourceSource())
@@ -372,4 +379,5 @@ func init() {
 
 	cobrareportx.RegisterFormatFlags(scanCmd)
 	cobrareportx.RegisterTransportFlags(scanCmd)
+	cobrareportx.RegisterConfidenceFlag(scanCmd)
 }

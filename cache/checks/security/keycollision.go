@@ -13,6 +13,15 @@ import (
 	"github.com/cerberauth/cache-detective/findings"
 )
 
+// cacheHitConfidence lowers an observation the cache did not say it served: the
+// same response twice could also come from the origin alone.
+func cacheHitConfidence(ex checkbase.Exchange) harnessx.Confidence {
+	if servedFromCache(ex) {
+		return ""
+	}
+	return harnessx.ConfidenceFirm
+}
+
 // --- Cache-key path collision (§5) -----------------------------------------
 
 //go:embed key_collision/check.yaml
@@ -84,7 +93,16 @@ func runKeyCollision(ctx context.Context, target harnessx.Target, resource harne
 			if err != nil || !sameResponse(poisoned, confirm) {
 				continue
 			}
+			confidence, ok := confirm.Confirm(ctx, cacheHitConfidence(confirm), func(again checkbase.Exchange) bool {
+				return sameResponse(poisoned, again)
+			})
+			if !ok {
+				continue
+			}
 			return harnessx.Result{Observations: []harnessx.Observation{{
+				Confidence:  confidence,
+				Exchange:    confirm.Proof(),
+				Baseline:    poisoned.Proof(),
 				CheckID:     checkbase.CheckIDKeyCollision,
 				ResourceID:  resource.ID,
 				Title:       "Cache-key path collision via path traversal",

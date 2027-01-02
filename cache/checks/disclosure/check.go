@@ -98,8 +98,10 @@ func checkLiveSessionDisclosure(store harnessx.ResultStore, resource harnessx.Re
 	}
 
 	return harnessx.Observation{
+		Exchange:   analysis.Proof,
 		CheckID:    checkbase.CheckIDInfoDisclosure,
 		FindingID:  "session-content-served-from-cache",
+		Confidence: cacheability.EvidenceConfidence(analysis.Body, analysis.SetCookie),
 		ResourceID: resource.ID,
 		Title:      "Shared cache is serving session-specific content",
 		Description: fmt.Sprintf(
@@ -142,8 +144,10 @@ func checkSensitiveJSONMissingNoStore(resource harnessx.Resource, analysis cache
 	}
 
 	return harnessx.Observation{
+		Exchange:    analysis.Proof,
 		CheckID:     checkbase.CheckIDInfoDisclosure,
 		FindingID:   "sensitive-response-missing-no-store",
+		Confidence:  cacheability.EvidenceConfidence(analysis.Body, nil),
 		ResourceID:  resource.ID,
 		Title:       "Sensitive JSON response missing no-store/no-cache",
 		Description: fmt.Sprintf("the JSON response carries %s but its Cache-Control is missing %s — per %s, a response carrying PII or token material needs both directives regardless of whether the request was authenticated%s", joinReasons(reasons), missing, wstgRef, defenseInDepth),

@@ -4,6 +4,7 @@ description: "Requests the resource through a traversal path that starts under a
 tags: ["security", "cache-deception", "cache-key"]
 depends_on: ["cache.discovery", "cache.cpdos"]
 findings: ["static-directory-path-traversal-deception"]
+confidence: confirmed
 cost:
   requests: 6
   weight: medium

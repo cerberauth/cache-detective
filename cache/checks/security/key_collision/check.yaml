@@ -4,6 +4,7 @@ description: "Detects a cache that normalizes \"../\" segments before computing 
 tags: ["security", "cache-poisoning", "cache-key"]
 depends_on: ["cache.discovery", "cache.cpdos"]
 findings: ["cache-key-path-collision"]
+confidence: confirmed
 cost:
   requests: 6
   weight: medium

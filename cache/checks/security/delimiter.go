@@ -143,6 +143,12 @@ func mapDelimiters(ctx context.Context, pctx *checkbase.ProbeCtx, resource harne
 			continue
 		}
 
+		confidence, ok := r2.Confirm(ctx, harnessx.ConfidenceFirm, func(again checkbase.Exchange) bool {
+			return sameResponse(base, again)
+		})
+		if !ok {
+			continue
+		}
 		cacheable := cacheableResponse(r2.Method, r2.StatusCode, r2.Header)
 		mapping.Delimiters = append(mapping.Delimiters, cdn.DelimiterDiscrepancy{
 			Delimiter:  d,
@@ -157,6 +163,9 @@ func mapDelimiters(ctx context.Context, pctx *checkbase.ProbeCtx, resource harne
 			cacheNote = "and that response looks cacheable — a live cache-deception surface if the undelimited resource carries sensitive/authenticated content"
 		}
 		obs = append(obs, harnessx.Observation{
+			Confidence:    confidence,
+			Exchange:      r2.Headers(),
+			Baseline:      base.Headers(),
 			CheckID:       checkbase.CheckIDDelimiterMapper,
 			ResourceID:    resource.ID,
 			Title:         fmt.Sprintf("Origin-only path delimiter %q", d),
@@ -208,12 +217,21 @@ func probeCacheOnlyDelimiter(ctx context.Context, pctx *checkbase.ProbeCtx, reso
 		return harnessx.Observation{}, false
 	}
 
+	confidence, ok := c.Confirm(ctx, "", func(again checkbase.Exchange) bool {
+		return sameResponse(a, again)
+	})
+	if !ok {
+		return harnessx.Observation{}, false
+	}
 	mapping.Delimiters = append(mapping.Delimiters, cdn.DelimiterDiscrepancy{
 		Delimiter: d,
 		CacheOnly: true,
 		Cacheable: true,
 	})
 	return harnessx.Observation{
+		Confidence:  confidence,
+		Exchange:    c.Headers(),
+		Baseline:    base.Headers(),
 		CheckID:     checkbase.CheckIDDelimiterMapper,
 		ResourceID:  resource.ID,
 		Title:       fmt.Sprintf("Cache-only path delimiter %q", d),
@@ -279,11 +297,20 @@ func probeNormalization(ctx context.Context, pctx *checkbase.ProbeCtx, resource 
 		}
 
 		normalized := sameResponse(base, ex)
+		var confidence harnessx.Confidence
+		if normalized {
+			confidence, normalized = ex.Confirm(ctx, harnessx.ConfidenceFirm, func(again checkbase.Exchange) bool {
+				return sameResponse(base, again)
+			})
+		}
 		*p.dst = &normalized
 		if !normalized {
 			continue
 		}
 		obs = append(obs, harnessx.Observation{
+			Confidence:    confidence,
+			Exchange:      ex.Headers(),
+			Baseline:      base.Headers(),
 			CheckID:       checkbase.CheckIDDelimiterMapper,
 			ResourceID:    resource.ID,
 			Title:         p.title,

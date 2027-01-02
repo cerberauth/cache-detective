@@ -4,6 +4,7 @@ description: "Probes what varies the cache key: declared Vary headers, and wheth
 tags: ["vary", "cache-key"]
 depends_on: ["cache.discovery", "cache.cpdos"]
 findings: ["authenticated-response-served-to-unauthenticated-request", "undeclared-cache-key-input"]
+confidence: confirmed
 cost:
   requests: 8
   weight: medium

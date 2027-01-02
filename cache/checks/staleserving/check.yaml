@@ -4,6 +4,7 @@ description: "Confirms that declared stale-while-revalidate/stale-if-error direc
 tags: ["stale-serving", "rfc5861"]
 depends_on: ["cache.discovery", "cache.cacheability"]
 findings: ["stale-directives-not-honored"]
+confidence: firm
 cost:
   requests: 3
   weight: medium

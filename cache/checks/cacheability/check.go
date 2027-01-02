@@ -73,10 +73,12 @@ func run(ctx context.Context, target harnessx.Target, resource harnessx.Resource
 	analysis := Analyze(ex.Method, ex.StatusCode, ex.Header, checkbase.IsAuthenticated(resource.URL, pctx))
 	analysis.Body = ex.Body
 	analysis.SetCookie = ex.Header.Values("Set-Cookie")
+	analysis.Proof = ex.Headers()
 	obs := analysis.Findings
 	for i := range obs {
 		obs[i].CheckID = checkbase.CheckIDCacheability
 		obs[i].ResourceID = resource.ID
+		obs[i].Exchange = analysis.Proof
 	}
 	return harnessx.Result{Data: analysis, Observations: obs}, nil
 }
@@ -106,6 +108,7 @@ func runAuth(_ context.Context, _ harnessx.Target, resource harnessx.Resource, s
 	}
 
 	obs := harnessx.Observation{
+		Exchange:      analysis.Proof,
 		CheckID:       checkbase.CheckIDAuthCacheable,
 		ResourceID:    resource.ID,
 		Title:         "Authenticated response marked cacheable",
@@ -185,6 +188,7 @@ func runSession(_ context.Context, _ harnessx.Target, resource harnessx.Resource
 	}
 
 	return harnessx.Result{Observations: []harnessx.Observation{{
+		Exchange:      analysis.Proof,
 		CheckID:       checkbase.CheckIDSessionCacheable,
 		ResourceID:    resource.ID,
 		Title:         "Cacheable response sets a cookie",

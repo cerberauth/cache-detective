@@ -27,6 +27,7 @@ var Check = checkdef.NewResourceCheck(Def, run)
 func run(ctx context.Context, target harnessx.Target, resource harnessx.Resource, store harnessx.ResultStore) (harnessx.Result, error) {
 	pctx := target.Data.(*checkbase.ProbeCtx)
 
+	var last checkbase.Exchange
 	samples := make([]Sample, 0, pctx.RequestCount)
 	for i := 0; i < max(pctx.RequestCount, 1); i++ {
 		if i > 0 && pctx.RequestInterval > 0 {
@@ -44,6 +45,7 @@ func run(ctx context.Context, target harnessx.Target, resource harnessx.Resource
 		if err != nil {
 			return harnessx.Result{}, err
 		}
+		last = ex
 		samples = append(samples, Sample{
 			Detection:  DetectFromHeader(ex.Header),
 			Duration:   ex.Duration,
@@ -68,6 +70,7 @@ func run(ctx context.Context, target harnessx.Target, resource harnessx.Resource
 			if declared.Cacheable && !analysis.TimingHeuristic && analysis.HitCount == 0 && analysis.MissCount > 0 {
 				obs = append(obs, harnessx.Observation{
 					Title:       "Cacheable response is not actually being cached",
+					Confidence:  harnessx.ConfidenceTentative,
 					Description: "the response declares itself cacheable (Cache-Control/Expires/status), but every observed sample MISSed — the CDN/reverse-proxy in front of the origin isn't caching it",
 					Metadata:    map[string]string{checkbase.SeverityKey: checkbase.SeverityLow},
 				})
@@ -92,6 +95,7 @@ func run(ctx context.Context, target harnessx.Target, resource harnessx.Resource
 	for i := range obs {
 		obs[i].CheckID = checkbase.CheckIDLiveState
 		obs[i].ResourceID = resource.ID
+		obs[i].Exchange = last.Headers()
 	}
 
 	return harnessx.Result{Data: analysis, Observations: obs}, nil

@@ -4,6 +4,7 @@ description: "Parses Cache-Control/Expires/Pragma/Vary and RFC 9111 status/metho
 tags: ["cacheability", "rfc9111"]
 depends_on: ["cache.discovery", "cache.cpdos"]
 findings: ["cache-control-misconfiguration"]
+confidence: confirmed
 cost:
   requests: 1
   weight: light

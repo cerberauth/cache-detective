@@ -135,6 +135,8 @@ func testStaleWhileRevalidate(ctx context.Context, pctx *checkbase.ProbeCtx, res
 	res.SWRHonored = &honored
 	if !honored {
 		obs = append(obs, harnessx.Observation{
+			Exchange:    stale.Headers(),
+			Baseline:    base.Headers(),
 			Title:       "stale-while-revalidate not honored",
 			Description: fmt.Sprintf("Cache-Control declares stale-while-revalidate=%d, but a request issued inside that window didn't receive the prior stale response promptly (took %s vs. a %s baseline, body changed=%v) — the fronting cache appears to block on synchronous revalidation instead of serving stale content", *res.Declared.StaleWhileRevalidate, stale.Duration, base.Duration, !bytes.Equal(stale.Body, base.Body)),
 			Metadata:    map[string]string{checkbase.SeverityKey: checkbase.SeverityLow},
@@ -164,7 +166,10 @@ func testStaleWhileRevalidate(ctx context.Context, pctx *checkbase.ProbeCtx, res
 	res.SWRBackgroundRevalidated = &backgroundRevalidated
 	if !backgroundRevalidated {
 		obs = append(obs, harnessx.Observation{
+			Exchange:    revalidated.Headers(),
+			Baseline:    stale.Headers(),
 			Title:       "stale-while-revalidate did not trigger a background refresh",
+			Confidence:  harnessx.ConfidenceTentative,
 			Description: "stale content was served inside the stale-while-revalidate window, but a follow-up request after the expected revalidation delay still returned the same aged response — the declared background revalidation doesn't appear to be happening",
 			Metadata:    map[string]string{checkbase.SeverityKey: checkbase.SeverityLow},
 		})
@@ -197,11 +202,25 @@ func testStaleIfError(ctx context.Context, pctx *checkbase.ProbeCtx, resource ha
 		return nil
 	}
 
+	// the error must repeat: a 500 on its own would be transient
+	var sieConfidence harnessx.Confidence
+	if forceErr.StatusCode >= http.StatusInternalServerError {
+		level, confirmed := forceErr.Confirm(ctx, "", func(again checkbase.Exchange) bool {
+			return again.StatusCode >= http.StatusInternalServerError
+		})
+		if !confirmed {
+			return nil
+		}
+		sieConfidence = level
+	}
 	switch {
 	case forceErr.StatusCode >= 500:
 		honored := false
 		res.SIEHonored = &honored
 		return []harnessx.Observation{{
+			Confidence:  sieConfidence,
+			Exchange:    forceErr.Headers(),
+			Baseline:    base.Headers(),
 			Title:       "stale-if-error not honored",
 			Description: fmt.Sprintf("Cache-Control declares stale-if-error=%d, but simulating an origin failure returned status %d instead of the last known-good stale response", *res.Declared.StaleIfError, forceErr.StatusCode),
 			Metadata:    map[string]string{checkbase.SeverityKey: checkbase.SeverityMedium},

@@ -4,6 +4,7 @@ description: "Requests a resource with a deliberately invalid Accept/cache-buste
 tags: ["security", "error-caching"]
 depends_on: ["cache.discovery", "cache.cache_deception"]
 findings: ["error-response-caching"]
+confidence: confirmed
 cost:
   requests: 4
   weight: medium

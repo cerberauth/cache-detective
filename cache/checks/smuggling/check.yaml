@@ -4,6 +4,7 @@ description: "Opt-in, higher-blast-radius module: CL.TE/TE.CL/TE.TE differential
 tags: ["security", "request-smuggling"]
 depends_on: ["cache.discovery"]
 findings: ["http2-downgrade-desync", "client-side-desync", "request-smuggling"]
+confidence: firm
 cost:
   requests: 6
   weight: heavy

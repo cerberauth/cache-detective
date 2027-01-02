@@ -6,7 +6,7 @@ require (
 	github.com/cerberauth/harnessx v0.7.2
 	github.com/cerberauth/reportx v0.6.0
 	github.com/cerberauth/x v0.0.0-20270102125721-274506b57374
-	github.com/getargvio/argvio-go v0.7.0
+	github.com/getargvio/argvio-go v0.8.0
 	github.com/spf13/cobra v1.10.2
 	github.com/stretchr/testify v1.12.1
 	go.opentelemetry.io/otel v1.48.0

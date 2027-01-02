@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/cerberauth/reportx"
+	cobrareportx "github.com/cerberauth/x/cobrax/reportx"
 	"github.com/cerberauth/x/telemetryx"
 	"github.com/spf13/cobra"
 )
@@ -24,6 +26,7 @@ type diffFinding struct {
 	Parameter   string            `json:"parameter"`
 	Description string            `json:"description"`
 	Status      string            `json:"status"`
+	Confidence  string            `json:"confidence"`
 	Extra       map[string]string `json:"extra"`
 }
 
@@ -89,7 +92,7 @@ type diffResult struct {
 	Regressions int
 }
 
-func compareFindings(before, after []diffFinding, threshold int) diffResult {
+func compareFindings(before, after []diffFinding, threshold int, minConfidence reportx.Confidence) diffResult {
 	beforeByKey := indexFindings(before)
 	afterByKey := indexFindings(after)
 
@@ -99,12 +102,12 @@ func compareFindings(before, after []diffFinding, threshold int) diffResult {
 		switch {
 		case !existed:
 			res.Added = append(res.Added, fmt.Sprintf("+ [%s] %s (%s)", f.severity(), f.Title, f.URL))
-			if severityRank(f.severity()) >= threshold {
+			if severityRank(f.severity()) >= threshold && reportx.Confidence(f.Confidence).AtLeast(minConfidence) {
 				res.Regressions++
 			}
 		case b.severity() != f.severity():
 			res.Changed = append(res.Changed, fmt.Sprintf("~ [%s -> %s] %s (%s)", b.severity(), f.severity(), f.Title, f.URL))
-			if severityRank(f.severity()) > severityRank(b.severity()) && severityRank(f.severity()) >= threshold {
+			if severityRank(f.severity()) > severityRank(b.severity()) && severityRank(f.severity()) >= threshold && reportx.Confidence(f.Confidence).AtLeast(minConfidence) {
 				res.Regressions++
 			}
 		}
@@ -132,9 +135,14 @@ Only findings that were observed are compared, not the finding types a scan
 tested and found clean.
 
 The command exits 1 when a finding appeared, or rose in severity, at or above
-the --fail-on severity, so it can gate a CI build.`,
+the --fail-on severity, with at least the --min-confidence confidence, so it
+can gate a CI build.`,
 	Args: cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
+		minConfidence, err := cobrareportx.MinConfidenceFromFlags(cmd)
+		if err != nil {
+			return err
+		}
 		threshold, err := failOnThreshold(diffFailOn)
 		if err != nil {
 			return err
@@ -148,7 +156,7 @@ the --fail-on severity, so it can gate a CI build.`,
 			return err
 		}
 
-		res := compareFindings(before.Findings, after.Findings, threshold)
+		res := compareFindings(before.Findings, after.Findings, threshold, minConfidence)
 
 		fmt.Fprintf(cmd.OutOrStdout(), "Target: %s -> %s\n\n", before.Metadata.Target, after.Metadata.Target)
 		printSection(cmd, "Added", res.Added)
@@ -164,6 +172,7 @@ the --fail-on severity, so it can gate a CI build.`,
 
 func init() {
 	diffCmd.Flags().StringVar(&diffFailOn, "fail-on", "info", "Exit 1 when a finding appears or rises in severity at or above this level: none, info, low, medium, high or critical")
+	cobrareportx.RegisterConfidenceFlag(diffCmd)
 }
 
 func printSection(cmd *cobra.Command, title string, lines []string) {

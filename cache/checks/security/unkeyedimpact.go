@@ -191,7 +191,16 @@ func runImpactProbe(ctx context.Context, pctx *checkbase.ProbeCtx, resource harn
 			continue
 		}
 
+		confidence, ok := confirm.Confirm(ctx, "", func(again checkbase.Exchange) bool {
+			return p.detect(again)
+		})
+		if !ok {
+			continue
+		}
 		return harnessx.Observation{
+			Confidence:    confidence,
+			Exchange:      confirm.Proof(),
+			Baseline:      poisoned.Proof(),
 			CheckID:       checkbase.CheckIDUnkeyedImpact,
 			ResourceID:    resource.ID,
 			Title:         p.title,
@@ -252,7 +261,16 @@ func runOpenRedirectProbe(ctx context.Context, pctx *checkbase.ProbeCtx, resourc
 			continue
 		}
 
+		confidence, ok := confirm.Confirm(ctx, "", func(again checkbase.Exchange) bool {
+			return detect(again)
+		})
+		if !ok {
+			continue
+		}
 		return harnessx.Observation{
+			Confidence:  confidence,
+			Exchange:    confirm.Headers(),
+			Baseline:    poisoned.Headers(),
 			CheckID:     checkbase.CheckIDUnkeyedImpact,
 			ResourceID:  resource.ID,
 			Title:       "Open redirect via unkeyed X-Forwarded-Host/" + schemeHeader,

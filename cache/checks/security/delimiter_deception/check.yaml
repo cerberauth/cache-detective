@@ -4,6 +4,7 @@ description: "For each origin-only path delimiter the delimiter mapper confirmed
 tags: ["security", "cache-deception"]
 depends_on: ["cache.discovery", "cache.delimiter_mapper", "cache.cache_deception"]
 findings: ["web-cache-deception"]
+confidence: firm
 cost:
   requests: 10
   weight: medium

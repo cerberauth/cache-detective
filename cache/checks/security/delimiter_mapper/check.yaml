@@ -4,6 +4,7 @@ description: "Maps characters the origin treats as a path delimiter (truncating 
 tags: ["security", "cache-deception", "cache-key"]
 depends_on: ["cache.discovery", "cache.cpdos"]
 findings: ["cache-origin-delimiter-discrepancy"]
+confidence: confirmed
 cost:
   requests: 10
   weight: heavy

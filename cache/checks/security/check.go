@@ -174,7 +174,16 @@ func mineUnkeyedAxis(ctx context.Context, pctx *checkbase.ProbeCtx, resource har
 		}
 
 		if strings.Contains(string(confirm.Body), unkeyedInputMarker) || containsHeaderValue(confirm.Header, unkeyedInputMarker) {
+			confidence, ok := confirm.Confirm(ctx, "", func(again checkbase.Exchange) bool {
+				return strings.Contains(string(again.Body), unkeyedInputMarker) || containsHeaderValue(again.Header, unkeyedInputMarker)
+			})
+			if !ok {
+				continue
+			}
 			obs = append(obs, harnessx.Observation{
+				Confidence:  confidence,
+				Exchange:    confirm.Proof(),
+				Baseline:    poisoned.Proof(),
 				CheckID:     checkbase.CheckIDUnkeyedHeader,
 				ResourceID:  resource.ID,
 				Title:       fmt.Sprintf("Unkeyed %s injection via %s", axis.Name, candidate),
@@ -350,7 +359,17 @@ func runCacheDeception(ctx context.Context, target harnessx.Target, resource har
 				severity = checkbase.SeverityCritical
 			}
 
+			confidence, ok := ex.Confirm(ctx, deceptionConfidence(authenticated, base), func(again checkbase.Exchange) bool {
+				return sameResponse(base, again) && cacheableResponse(again.Method, again.StatusCode, again.Header)
+			})
+			if !ok {
+				continue
+			}
 			obs = append(obs, harnessx.Observation{
+				Confidence: confidence,
+				// what was cached holds the data of the user
+				Exchange:      ex.Withheld(),
+				Baseline:      base.Withheld(),
 				CheckID:       checkbase.CheckIDCacheDeception,
 				ResourceID:    resource.ID,
 				Title:         "Cache deception via path confusion",
@@ -363,6 +382,15 @@ func runCacheDeception(ctx context.Context, target harnessx.Target, resource har
 	}
 
 	return harnessx.Result{Observations: obs}, nil
+}
+
+// deceptionConfidence lowers a deception observation on an anonymous request
+// whose sensitive content is only weak evidence.
+func deceptionConfidence(authenticated bool, base checkbase.Exchange) harnessx.Confidence {
+	if authenticated {
+		return ""
+	}
+	return cacheability.EvidenceConfidence(base.Body, base.Header.Values("Set-Cookie"))
 }
 
 // cacheableResponse defers to the same RFC 9111 analysis the cacheability
@@ -438,6 +466,7 @@ func runErrorCaching(ctx context.Context, target harnessx.Target, resource harne
 	}
 
 	return harnessx.Result{Observations: []harnessx.Observation{{
+		Exchange:    ex.Proof(),
 		CheckID:     checkbase.CheckIDErrorCaching,
 		ResourceID:  resource.ID,
 		Title:       "Error response is cacheable",
@@ -490,6 +519,7 @@ func runResponseSplitting(ctx context.Context, target harnessx.Target, resource 
 
 	if ex.Header.Get(injectedHeaderName) != "" {
 		return harnessx.Result{Observations: []harnessx.Observation{{
+			Exchange:    ex.Proof(),
 			CheckID:     checkbase.CheckIDResponseSplitting,
 			ResourceID:  resource.ID,
 			Title:       "Response splitting via unkeyed input",
@@ -581,16 +611,16 @@ func runCPDoS(ctx context.Context, target harnessx.Target, resource harnessx.Res
 // CacheBusterProbe the poisoning request used, so the confirm request lands
 // on the same isolated cache entry instead of the resource's real,
 // canonical one.
-func cpdosConfirm(ctx context.Context, pctx *checkbase.ProbeCtx, bustedURL string, busterHeader http.Header, poisonedStatus int) bool {
+func cpdosConfirm(ctx context.Context, pctx *checkbase.ProbeCtx, bustedURL string, busterHeader http.Header, poisonedStatus int) (checkbase.Exchange, bool) {
 	confirmReq, err := checkbase.NewRequest(ctx, bustedURL, pctx, busterHeader)
 	if err != nil {
-		return false
+		return checkbase.Exchange{}, false
 	}
 	confirm, err := checkbase.Do(ctx, pctx, confirmReq)
 	if err != nil {
-		return false
+		return checkbase.Exchange{}, false
 	}
-	return confirm.StatusCode == poisonedStatus
+	return confirm, confirm.StatusCode == poisonedStatus
 }
 
 // cpdosTTLWindow is how long cpdosConfirmPersists waits between its
@@ -606,13 +636,13 @@ var cpdosTTLWindow = 2 * time.Second
 // reports true only when the poisoned error is still being served after
 // cpdosTTLWindow has elapsed, not just on an immediate follow-up request —
 // so a trivially short-lived cache entry isn't mistaken for a real finding.
-func cpdosConfirmPersists(ctx context.Context, pctx *checkbase.ProbeCtx, bustedURL string, busterHeader http.Header, poisonedStatus int) bool {
-	if !cpdosConfirm(ctx, pctx, bustedURL, busterHeader, poisonedStatus) {
-		return false
+func cpdosConfirmPersists(ctx context.Context, pctx *checkbase.ProbeCtx, bustedURL string, busterHeader http.Header, poisonedStatus int) (checkbase.Exchange, bool) {
+	if _, ok := cpdosConfirm(ctx, pctx, bustedURL, busterHeader, poisonedStatus); !ok {
+		return checkbase.Exchange{}, false
 	}
 	select {
 	case <-ctx.Done():
-		return false
+		return checkbase.Exchange{}, false
 	case <-time.After(cpdosTTLWindow):
 	}
 	return cpdosConfirm(ctx, pctx, bustedURL, busterHeader, poisonedStatus)
@@ -635,10 +665,13 @@ func probeCPDoSHeaderOversize(ctx context.Context, pctx *checkbase.ProbeCtx, res
 		return harnessx.Observation{}, false
 	}
 
-	if !cpdosConfirmPersists(ctx, pctx, busterProbe.URL, busterProbe.Header, poisoned.StatusCode) {
+	confirm, ok := cpdosConfirmPersists(ctx, pctx, busterProbe.URL, busterProbe.Header, poisoned.StatusCode)
+	if !ok {
 		return harnessx.Observation{}, false
 	}
 	return harnessx.Observation{
+		Exchange:    confirm.Proof(),
+		Baseline:    poisoned.Proof(),
 		CheckID:     checkbase.CheckIDCPDoS,
 		ResourceID:  resource.ID,
 		Title:       "CPDoS via oversized headers (HHO)",
@@ -701,7 +734,8 @@ func probeCPDoSMethodOverride(ctx context.Context, pctx *checkbase.ProbeCtx, res
 				continue
 			}
 
-			if !cpdosConfirm(ctx, pctx, busterProbe.URL, busterProbe.Header, poisoned.StatusCode) {
+			confirm, ok := cpdosConfirm(ctx, pctx, busterProbe.URL, busterProbe.Header, poisoned.StatusCode)
+			if !ok {
 				continue
 			}
 
@@ -715,6 +749,8 @@ func probeCPDoSMethodOverride(ctx context.Context, pctx *checkbase.ProbeCtx, res
 			}
 
 			return harnessx.Observation{
+				Exchange:      confirm.Proof(),
+				Baseline:      poisoned.Proof(),
 				CheckID:       checkbase.CheckIDCPDoS,
 				ResourceID:    resource.ID,
 				Title:         "CPDoS via method override (HMO)",
@@ -791,7 +827,8 @@ func probeCPDoSMetaCharacter(ctx context.Context, pctx *checkbase.ProbeCtx, reso
 			return harnessx.Observation{}, false
 		}
 		*budget -= 2
-		if !cpdosConfirmPersists(ctx, pctx, busterProbe.URL, busterProbe.Header, poisoned.StatusCode) {
+		confirm, ok := cpdosConfirmPersists(ctx, pctx, busterProbe.URL, busterProbe.Header, poisoned.StatusCode)
+		if !ok {
 			continue
 		}
 
@@ -800,6 +837,8 @@ func probeCPDoSMetaCharacter(ctx context.Context, pctx *checkbase.ProbeCtx, reso
 			name = cpdosMetaCharacterNames[i]
 		}
 		return harnessx.Observation{
+			Exchange:    confirm.Proof(),
+			Baseline:    poisoned.Proof(),
 			CheckID:     checkbase.CheckIDCPDoS,
 			ResourceID:  resource.ID,
 			Title:       "CPDoS via HTTP meta-character (HMC)",
